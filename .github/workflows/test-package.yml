@@ -13,6 +13,7 @@ name: Test package (on demand)
 #           └─► lint ─────────────────┘
 # 签名密钥：配置了 SUNSET_TEST_KEYSTORE_B64 时使用它（同证书可覆盖升级），
 # 否则每次生成一次性密钥；私钥只在 package-sign 节点的 RUNNER_TEMP 内，结束即删除。
+# fork: 触发索引（含本文件的推送会让 GitHub 重新索引默认分支的工作流）
 on:
   workflow_dispatch:
     inputs:
