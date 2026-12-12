@@ -132,7 +132,10 @@ jobs:
           if [ -f app/build/test-runtimes/current.json ]; then
             args+=(--raw "$(python3 -c "import json;print(json.load(open('app/build/test-runtimes/current.json'))['raw'])")")
           fi
-          python3 tools/run-host-tests.py "${args[@]}"
+          # fork 诊断：把运行器自身的输出也落盘，失败时随 annotation 一起发出。
+          set -o pipefail
+          mkdir -p app/build/host-tests
+          python3 tools/run-host-tests.py "${args[@]}" 2>&1 | tee app/build/host-tests/run.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
