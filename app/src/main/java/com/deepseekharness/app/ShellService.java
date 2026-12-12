@@ -70,11 +70,8 @@ extends IShellService.Stub {
         if (com.deepseekharness.app.util.DeviceShellPolicy.inspect(cmd).kind
                 != com.deepseekharness.app.util.DeviceShellPolicy.Kind.REVIEW)
             return "[POLICY_BLOCKED] APPROVED_REVIEW_ONLY\n[EXIT=126]";
-        try {
-            return executeArgv(java.util.Arrays.asList("sh", "-c", cmd));
-        } catch (java.io.IOException error) {
-            return "[POLICY_BLOCKED] " + SensitiveData.redact(error.getMessage()) + "\n[EXIT=126]";
-        }
+        // executeArgv 自己收敛 I/O 失败并返回带 [EXIT=*] 的文本，这里不再重复捕获。
+        return executeArgv(java.util.Arrays.asList("sh", "-c", cmd));
     }
 
     @Override public void destroy() {
