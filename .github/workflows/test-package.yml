@@ -189,6 +189,16 @@ jobs:
           python3 tools/verify-third-party-apk.py "$apk" --output out/third-party-apk.json
           python3 tools/verify-apk-managed-assets.py "$apk" > out/apk-managed-assets.txt
           printf 'apk=%s\ncert=%s\npackage=%s\n' "$apk" "$cert" "$package" >> "$GITHUB_OUTPUT"
+      # fork 诊断：签名/核验失败时把 out/ 下的证据文件发成 annotation。
+      - name: Surface signing diagnostics
+        if: failure()
+        run: |
+          set -u
+          for f in $(find out -maxdepth 1 -type f | sort); do
+            echo "::error::===== $f ====="
+            tail -n 20 "$f" | sed 's/^/::error::/' || true
+          done
+
       - name: Remove test private key
         if: always()
         run: |
