@@ -8,6 +8,7 @@
 - 失败码新增：`APPROVAL_DENIED` / `APPROVAL_TIMEOUT` / `APPROVAL_CHANNEL_UNAVAILABLE`，都带 `[EXIT=126]`，语义是「本次没有执行」。
 - 文案：10 条新字符串进入 `tools/i18n/messages.json` 与十语翻译（5749 → 5759 条），翻译摘要重钉。
 - 测试：`DeviceShellPolicyReviewTest`（10 例：未知命令/特殊语法→REVIEW、危险类别带 destructive、结构性不可执行仍 DENY、短信不能被批准成脚本、relaxed 档仍标不可逆、白名单仍自动放行）、`DeviceCommandApprovalsTest`（6 例：摘要稳定、单次使用、命令/代次/期限绑定）；`DeviceShellPolicyTest` / `DeviceShellPolicyDeleteTest` 期望同步改为 REVIEW，`HostDeviceCommandGuardTest` 保持不变。本机 javac + JUnitCore 实跑 51 例通过。
+- 受管运行时描述符随之更新：13 个 launcher 输入（`DeviceShellExecutor` / `HttpShellService` / `RootShell` / `ShellService` / `ConfigStore` / `ContainerRuntime` / `RecoveryToolchain` / `RuntimeExecution` / `RuntimeHostPorts` / `RuntimeLauncher` / `TerminalRuntime` / `UserDataBindings` / `DeviceShellPolicy`）的字节摘要与 `runtimeId` 重算为 `39827ea261dd5e64d76de01ad0378c3b07ef632d0e3360e646594b236684d66e`；已装旧运行时的设备会看到一次环境维护（launcher 契约变了）。
 - **未验证**：没有真机验证通知/悬浮条/弹窗三通道的批准链路、Shizuku `execApproved` 的 Binder 兼容（需要重装 APK 才有新 AIDL）与 ADB `su` 分支；未跑 Gradle 全量单测与 APK 构建。批准链路依赖前台界面或通知权限，后台无界面且通知被拒时 60 秒后按 `APPROVAL_TIMEOUT` 返回，不自动放行。
 
 ## 未发布（fork 分支 feat/runtime-chroot：新增 chroot 运行方式，需真实 root）
