@@ -15,10 +15,12 @@ import org.junit.Test;
  */
 public class DeviceShellPolicyDeleteTest {
 
-  private static void denied(String command) {
+  /** 递归删存储根/一级目录：现在要用户当场批准，并带不可逆标记。 */
+  private static void needsApproval(String command) {
     DeviceShellPolicy.Plan plan = DeviceShellPolicy.inspect(command);
-    assertFalse("应当拒绝: " + command + "（实际 " + plan.kind + "）", plan.allowed());
-    assertEquals(DeviceShellPolicy.Kind.DENY, plan.kind);
+    assertFalse("应当不放行: " + command + "（实际 " + plan.kind + "）", plan.allowed());
+    assertEquals(DeviceShellPolicy.Kind.REVIEW, plan.kind);
+    assertTrue("递归删除必须标不可逆: " + command, plan.destructive);
   }
 
   private static void allowed(String command) {
@@ -28,13 +30,13 @@ public class DeviceShellPolicyDeleteTest {
 
   @Test
   public void recursiveDeleteOfStorageRootOrFirstLevelIsDenied() {
-    denied("rm -rf /sdcard");
-    denied("rm -rf /sdcard/Download");
-    denied("rm -r /sdcard/Documents");
-    denied("rm -R /sdcard/Music");
-    denied("rm --recursive --force /sdcard/Pictures");
-    denied("rm -rf /mnt/runtime/default/emulated/0/Download");
-    denied("rm -rf /data/local/tmp");
+    needsApproval("rm -rf /sdcard");
+    needsApproval("rm -rf /sdcard/Download");
+    needsApproval("rm -r /sdcard/Documents");
+    needsApproval("rm -R /sdcard/Music");
+    needsApproval("rm --recursive --force /sdcard/Pictures");
+    needsApproval("rm -rf /mnt/runtime/default/emulated/0/Download");
+    needsApproval("rm -rf /data/local/tmp");
   }
 
   @Test
@@ -46,13 +48,13 @@ public class DeviceShellPolicyDeleteTest {
 
   @Test
   public void systemRootsAndBlockDevicesKeepTheirOwnRules() {
-    denied("rm -rf /");
-    denied("rm -rf /data");
-    denied("rm -rf /system");
-    denied("format");
-    denied("mkfs.ext4 /dev/block/sda1");
-    denied("dd if=/dev/zero of=/dev/block/sda");
-    denied("reboot");
+    needsApproval("rm -rf /");
+    needsApproval("rm -rf /data");
+    needsApproval("rm -rf /system");
+    needsApproval("format");
+    needsApproval("mkfs.ext4 /dev/block/sda1");
+    needsApproval("dd if=/dev/zero of=/dev/block/sda");
+    needsApproval("reboot");
   }
 
   @Test

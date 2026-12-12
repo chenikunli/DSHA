@@ -43,7 +43,12 @@ public final class DeviceChannelOrder {
     /** 短信读取：需要指定 Android 用户，Shizuku 不支持，只走 Root / ADB。 */
     SMS,
     /** 放宽档原始 shell：只允许 root 身份，即本机 su 或 ADB + su；不能落到 Shizuku，也不降级。 */
-    SHELL
+    SHELL,
+    /**
+     * 用户当场批准过的未知/特殊命令：三条通道都可以跑（Shizuku 的 uid 2000 足够执行任意文本），
+     * 但 ADB 侧仍要求 {@code su}，因为 guest 助手只接受 READ/FILE/STOP 与带 su 的 SHELL 计划。
+     */
+    APPROVED
   }
 
   /** 选通道结论；{@link #channel} 为空串表示没有可用通道。 */
@@ -66,7 +71,7 @@ public final class DeviceChannelOrder {
   /** 该类别与强制参数下允许参与选择的通道（未排序）。 */
   static boolean eligible(String id, Kind kind, boolean forceRoot, boolean forceAdb) {
     if (forceAdb) return ADB.equals(id);
-    if (SHIZUKU.equals(id)) return kind == Kind.NORMAL && !forceRoot;
+    if (SHIZUKU.equals(id)) return (kind == Kind.NORMAL || kind == Kind.APPROVED) && !forceRoot;
     return ROOT.equals(id) || ADB.equals(id);
   }
 
@@ -92,7 +97,8 @@ public final class DeviceChannelOrder {
           chosen = id;
           break;
         }
-    boolean su = ADB.equals(chosen) && (k == Kind.SHELL || forceRoot);
+    // 批准的未知命令走 ADB 时也必须 su：guest 助手只认「带 su 的 SHELL 计划」。
+    boolean su = ADB.equals(chosen) && (k == Kind.SHELL || k == Kind.APPROVED || forceRoot);
     return new Choice(chosen, su);
   }
 }

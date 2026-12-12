@@ -3773,5 +3773,15 @@
   "chroot_ui_64e9688a6d": "su utilis non inventum: chroot vera radice eget",
   "chroot_ui_9b2301516c": "Gradus interclusionis mandatorum non plane laxatus: chroot ut vera radix currit",
   "chroot_ui_d9abe5688b": "Auxiliarium hospitis deest (%s): hoc systema spatium montandi privatum creare non potest",
-  "chroot_ui_b2cfeaa682": "Servatum; chroot nunc non praesto est (%s); in exordio ad proot redibitur"
+  "chroot_ui_b2cfeaa682": "Servatum; chroot nunc non praesto est (%s); in exordio ad proot redibitur",
+  "approval_ui_5f4d89e5e5": " Exemplar vult mandatum machinae fortasse irrevocabile exsequi:\n%s\n\nTantum permite si eventus intellegis.",
+  "approval_ui_660efbde2a": "Hoc mandatum in indice automatico non est; approbatio tua necessaria est:\n%s\n\nSemel permittere?",
+  "approval_ui_ee63eb2aec": " Intra %s sekunda confirmatio non venit; in facie vel nuntio approba deinde retempta",
+  "approval_ui_56af08d1c3": "Usor hoc mandatum recusavit",
+  "approval_ui_a469183d06": "Pons cessavit vel generatio mutata est; approbatio non petita est",
+  "approval_ui_a8fb748c9c": "Canale machinae nullum praesto est; prius in permissionibus radicem, Shizuku vel ADB accende",
+  "approval_ui_efa3d56472": "Per ADB mandatum approbatum su requirit; canale radicis vel Shizuku utere",
+  "approval_ui_4c87fadb7a": "Hoc mandatum in indice automatico non est; approbatio usoris praesens necessaria est",
+  "approval_ui_e50ec116ed": "Tessera approbationis invalida, exspirata vel iam usa est",
+  "approval_ui_f7f585fd13": "Operatio machinae irrevocabilis (%s): firmware scribere, rursus inire, partire vel in machinam blocorum scribere"
 }

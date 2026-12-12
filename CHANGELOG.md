@@ -1,3 +1,15 @@
+## 未发布（fork 分支 feat/approval-instead-of-block：未知/特殊设备命令改为向用户申请）
+
+- 策略从「默认拒绝」改为「默认询问」：`DeviceShellPolicy` 新增 `Kind.REVIEW`。白名单外命令、无法识别的参数（`date/settings/pm/dumpsys/find/logcat` 的写入或未知选项）、脚本语法（管道、重定向、`$( )`、反引号、多行）、受保护目录写入、递归删除存储根、以及格式化/分区/SELinux/系统属性/刷机/重启/写块设备等危险类别，全部从 `[POLICY_BLOCKED]` 改为「当场问用户」。危险类别带 `Plan.destructive`，确认框会明确写「可能不可逆」。
+- 仍然硬拒（`Kind.DENY`，批准也不放行）：空命令、NUL/控制字符、超过 `MAX_SHELL_COMMAND`、冒充受管 `app_process` 启动器、把 `content://sms` / `content query` 混进脚本；短信单条查询继续走 `SENSITIVE_READ` 的原生授权闸门，批准不能替代它。
+- 一次性票据 `util/DeviceCommandApprovals`：批准后签发，绑定命令正文 SHA-256、单次使用（`Ticket.use` 后作废）、120 秒失效、可绑桥运行代次；命令不同、代次不同、过期或已用过一律拒绝。`Plan.allowed()` 不再把 `REVIEW` 算作放行。
+- 执行侧收口：`/device/execute` 与 `/exec` 走 `approvedDeviceExecution` → `deviceConfirmOutcome`（三态：允许 / 用户拒绝 / 没有回答，避免把「还没点」报成「拒绝」）；`RootShell.execApproved` 凭票经 `runPrivileged` 执行并二次确认仍是 REVIEW 类别；Shizuku 新增 `IShellService.execApproved`（AIDL 事务号 `+2`，`tools/aidl-stub` 同步），`ShellService.execApproved` 要求调用者是本应用签名进程并按 `sh -c` 执行一次；ADB 侧已批准命令按 `kind=SHELL + su` 下发（guest 助手只认带 su 的 SHELL 计划），无 su 时返回 `APPROVAL_CHANNEL_UNAVAILABLE`。
+- `HostDeviceCommandGuard` 只负责分类（`dangerous()`），不再直接拒绝；`devicePlan` / `RootShell` 把命中项升级成带不可逆标记的批准计划。`DeviceChannelOrder` 新增 `Kind.APPROVED`（三条通道均可，ADB 要求 su）。
+- 失败码新增：`APPROVAL_DENIED` / `APPROVAL_TIMEOUT` / `APPROVAL_CHANNEL_UNAVAILABLE`，都带 `[EXIT=126]`，语义是「本次没有执行」。
+- 文案：10 条新字符串进入 `tools/i18n/messages.json` 与十语翻译（5749 → 5759 条），翻译摘要重钉。
+- 测试：`DeviceShellPolicyReviewTest`（10 例：未知命令/特殊语法→REVIEW、危险类别带 destructive、结构性不可执行仍 DENY、短信不能被批准成脚本、relaxed 档仍标不可逆、白名单仍自动放行）、`DeviceCommandApprovalsTest`（6 例：摘要稳定、单次使用、命令/代次/期限绑定）；`DeviceShellPolicyTest` / `DeviceShellPolicyDeleteTest` 期望同步改为 REVIEW，`HostDeviceCommandGuardTest` 保持不变。本机 javac + JUnitCore 实跑 51 例通过。
+- **未验证**：没有真机验证通知/悬浮条/弹窗三通道的批准链路、Shizuku `execApproved` 的 Binder 兼容（需要重装 APK 才有新 AIDL）与 ADB `su` 分支；未跑 Gradle 全量单测与 APK 构建。批准链路依赖前台界面或通知权限，后台无界面且通知被拒时 60 秒后按 `APPROVAL_TIMEOUT` 返回，不自动放行。
+
 ## 未发布（fork 分支 feat/runtime-chroot：新增 chroot 运行方式，需真实 root）
 
 - 新增第三个容器运行方式 `chroot`（`id = chroot`），与 proot（默认）/ proroot（实验）并列，配置页「运行方式」由两档变三档；取值仍写在单一键 `container_runtime`，未知值按 proot 读取且不改写存储（`util/RuntimeModeLabel.known`、`ConfigStore.runtimeMode()` / `setRuntimeMode()`）。

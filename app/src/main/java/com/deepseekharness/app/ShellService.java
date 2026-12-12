@@ -47,6 +47,36 @@ extends IShellService.Stub {
         }
     }
 
+    /**
+     * 用户已批准的命令：按原文本经 {@code sh -c} 执行一次。
+     *
+     * <p>与 {@link #exec} 的区别只在准入：{@code exec} 只跑白名单 argv，这里跑用户当场批准过的文本。
+     * 因此调用方必须是本应用签名进程（{@code PrivilegedPackageContext} 核验），并且命令仍是
+     * REVIEW 类别 —— DENY 类（空命令、受管启动器冒充、短信混进脚本）不能借这条通道绕过。
+     */
+    @Override
+    public String execApproved(String cmd) {
+        try {
+            identity();
+        } catch (java.io.IOException invalid) {
+            return "[POLICY_BLOCKED] APPROVED_CALLER_UNVERIFIED\n[EXIT=126]";
+        }
+        if (cmd == null
+                || cmd.trim().isEmpty()
+                || cmd.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+                        > com.deepseekharness.app.util.DeviceShellPolicy.MAX_SHELL_COMMAND
+                || cmd.indexOf('\0') >= 0)
+            return "[POLICY_BLOCKED] APPROVED_COMMAND_UNSUPPORTED\n[EXIT=126]";
+        if (com.deepseekharness.app.util.DeviceShellPolicy.inspect(cmd).kind
+                != com.deepseekharness.app.util.DeviceShellPolicy.Kind.REVIEW)
+            return "[POLICY_BLOCKED] APPROVED_REVIEW_ONLY\n[EXIT=126]";
+        try {
+            return executeArgv(java.util.Arrays.asList("sh", "-c", cmd));
+        } catch (java.io.IOException error) {
+            return "[POLICY_BLOCKED] " + SensitiveData.redact(error.getMessage()) + "\n[EXIT=126]";
+        }
+    }
+
     @Override public void destroy() {
         java.util.List<Process> owned;
         synchronized (processes) { closing = true; owned = new java.util.ArrayList<>(processes); }

@@ -345,6 +345,25 @@ public final class ShizukuShell {
     }
   }
 
+  /**
+   * 用户已批准的命令：交给 Shizuku 用户服务按原文本执行（uid 2000）。
+   *
+   * <p>授权来自两端判据：原生侧签发过票据，且 Binder 调用者是本应用签名进程。这里只做就绪与结果
+   * 语义，不重放、不换通道。
+   */
+  public static String execApproved(String command) {
+    if (!awaitReady(context, 8000))
+      return "[SHIZUKU_SERVICE_NOT_READY] " + status() + "\n[EXIT=124]";
+    IShellService current = service;
+    try {
+      return current.execApproved(command);
+    } catch (Throwable error) {
+      fail(error);
+      return com.deepseekharness.app.util.UiText.format(
+          "[EXECUTION_UNKNOWN] 已批准命令的结果未确认，不会自动重试：%s\n[EXIT=125]", failure);
+    }
+  }
+
   /** No Binder call is attempted when readiness is unavailable. */
   public static com.deepseekharness.app.device.DeviceTransportResult execVirtualScreenTyped(
       String command) {

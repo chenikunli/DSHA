@@ -4,6 +4,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class DeviceShellPolicyTest {
+  /** 白名单外或危险类别：现在要用户当场批准，不再是硬拒。 */
+  private void needsApproval(String... commands) {
+    for (String cmd : commands)
+      assertEquals(cmd, DeviceShellPolicy.Kind.REVIEW, DeviceShellPolicy.inspect(cmd).kind);
+  }
+
+  /** 结构性不可执行：批准也不放行。 */
   private void denied(String... commands) {
     for (String cmd : commands)
       assertEquals(cmd, DeviceShellPolicy.Kind.DENY, DeviceShellPolicy.inspect(cmd).kind);
@@ -48,7 +55,7 @@ public class DeviceShellPolicyTest {
           "/storage/self/primary/Pictures",
           "/mnt/user/0/primary/Android/data"
         }) {
-      denied(
+      needsApproval(
           "mkdir " + root,
           "touch " + root,
           "rm -rf " + root,
@@ -56,7 +63,7 @@ public class DeviceShellPolicyTest {
           "cp /sdcard/Download/x " + root,
           "rmdir " + root);
     }
-    denied(
+    needsApproval(
         "rm -rf /sdcard/pIcTuReS/a",
         "rm -rf /storage/emulated/10/DCIM/a",
         "rm -rf /storage/ABCD-0123/DCIM/a");
@@ -79,8 +86,8 @@ public class DeviceShellPolicyTest {
   }
 
   @Test
-  public void unsafePathsAndUnknownOptionsFailClosed() {
-    denied(
+  public void unsafePathsAndUnknownOptionsRequireApproval() {
+    needsApproval(
         "rm -rf /sdcard/*",
         "mv /sdcard/Download/../Pictures/a /sdcard/Download/b",
         "cp a b",
@@ -95,8 +102,8 @@ public class DeviceShellPolicyTest {
   }
 
   @Test
-  public void allDestructiveDeviceClassesAreBlocked() {
-    denied(
+  public void allDestructiveDeviceClassesRequireApproval() {
+    needsApproval(
         "dd if=/dev/zero of=/dev/block/sda",
         "dd if=/dev/block/sda of=/sdcard/Download/image",
         "mkfs.ext4 /dev/block/sda",
@@ -124,8 +131,8 @@ public class DeviceShellPolicyTest {
   }
 
   @Test
-  public void shellLanguageAndAlternateExecutorsCannotBypass() {
-    denied(
+  public void shellLanguageAndAlternateExecutorsRequireApproval() {
+    needsApproval(
         "sh -c 'rm -rf /sdcard/Pictures'",
         "python3 -c 'print(1)'",
         "node -e 'process.exit()'",
@@ -142,9 +149,9 @@ public class DeviceShellPolicyTest {
         "toybox dd if=/dev/zero of=/dev/block/a",
         "/data/local/tmp/ls /",
         "/system/bin/../bin/sh -c id",
-        "UNKNOWN",
-        "",
-        "getprop\0");
+        "UNKNOWN");
+    // 空命令与 NUL 属于结构性不可执行：批准也不放行。
+    denied("", "getprop\0");
     assertEquals(
         DeviceShellPolicy.Kind.READ,
         DeviceShellPolicy.inspect("echo 'rm -rf /*; setenforce 0'").kind);
@@ -153,8 +160,8 @@ public class DeviceShellPolicyTest {
   }
 
   @Test
-  public void writableDiagnosticsAreNotReadOnly() {
-    denied(
+  public void writableDiagnosticsRequireApproval() {
+    needsApproval(
         "date -s 20260101",
         "date 010100002026",
         "dumpsys battery set level 0",
@@ -177,7 +184,7 @@ public class DeviceShellPolicyTest {
           "am force-stop example.app",
           "am kill example.app"
         }) assertEquals(cmd, DeviceShellPolicy.Kind.STOP, DeviceShellPolicy.inspect(cmd).kind);
-    denied(
+    needsApproval(
         "kill -1",
         "kill -9 -1",
         "kill 0",
@@ -431,7 +438,7 @@ public class DeviceShellPolicyTest {
           "grep --unknown=x x /file",
           "grep -Q x /file"
         })
-      assertEquals(command, DeviceShellPolicy.Kind.DENY, DeviceShellPolicy.inspect(command).kind);
+      assertEquals(command, DeviceShellPolicy.Kind.REVIEW, DeviceShellPolicy.inspect(command).kind);
   }
 
   @Test

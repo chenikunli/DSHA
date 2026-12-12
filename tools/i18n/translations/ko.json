@@ -3767,5 +3767,15 @@
   "chroot_ui_64e9688a6d": "사용 가능한 su를 찾지 못했습니다: chroot에는 실제 root가 필요합니다",
   "chroot_ui_9b2301516c": "명령 차단 단계가 '완전 완화'가 아닙니다: chroot는 실제 root로 실행됩니다",
   "chroot_ui_d9abe5688b": "호스트 도우미가 없습니다(%s): 이 시스템에서는 전용 마운트 네임스페이스를 만들 수 없습니다",
-  "chroot_ui_b2cfeaa682": "저장했습니다. chroot를 지금 사용할 수 없어(%s) 시작 시 proot로 대체됩니다"
+  "chroot_ui_b2cfeaa682": "저장했습니다. chroot를 지금 사용할 수 없어(%s) 시작 시 proot로 대체됩니다",
+  "approval_ui_5f4d89e5e5": "되돌릴 수 없을 수 있는 기기 명령을 실행하려 합니다:\n%s\n\n결과를 이해한 경우에만 허용하세요.",
+  "approval_ui_660efbde2a": "이 명령은 자동 허용 대상이 아니므로 승인이 필요합니다:\n%s\n\n이번 한 번만 허용할까요?",
+  "approval_ui_ee63eb2aec": "%s초 안에 확인을 받지 못했습니다. 앱 화면이나 알림에서 승인한 뒤 다시 시도하세요",
+  "approval_ui_56af08d1c3": "사용자가 이 명령을 거부했습니다",
+  "approval_ui_a469183d06": "브리지가 중지되었거나 실행 세대가 바뀌어 승인을 요청하지 않았습니다",
+  "approval_ui_a8fb748c9c": "사용 가능한 기기 채널이 없습니다. 기기 권한에서 root, Shizuku 또는 ADB를 먼저 켜세요",
+  "approval_ui_efa3d56472": "ADB로 승인된 명령을 실행하려면 su가 필요합니다. root 또는 Shizuku 채널을 사용하세요",
+  "approval_ui_4c87fadb7a": "이 명령은 자동 허용 대상이 아니며 사용자의 현장 승인이 필요합니다",
+  "approval_ui_e50ec116ed": "승인 티켓이 유효하지 않거나 만료되었거나 이미 사용되었습니다",
+  "approval_ui_f7f585fd13": "되돌릴 수 없는 기기 작업(%s): 플래싱, 재부팅, 파티션, 블록 장치 쓰기"
 }

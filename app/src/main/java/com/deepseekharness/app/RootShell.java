@@ -113,12 +113,16 @@ public final class RootShell {
     if (!enabled(ctx))
       return com.deepseekharness.app.util.UiText.text(
           "[POLICY_BLOCKED] 未允许 root shell\n[EXIT=126]");
-    String hostBlocked = com.deepseekharness.app.util.HostDeviceCommandGuard.rejection(command);
-    if (hostBlocked != null) return hostBlocked + "\n[EXIT=126]";
     DeviceShellPolicy.Mode mode =
         new com.deepseekharness.app.core.ConfigStore(ctx).rootPolicyMode();
     DeviceShellPolicy.Plan plan = DeviceShellPolicy.inspect(command, mode);
+    String dangerous = com.deepseekharness.app.util.HostDeviceCommandGuard.dangerous(command);
+    if (dangerous != null && plan.kind != DeviceShellPolicy.Kind.DENY)
+      plan = DeviceShellPolicy.requireApproval(command, true, dangerous);
     if (!plan.allowed()) return plan.reason + "\n[EXIT=126]";
+    if (plan.kind == DeviceShellPolicy.Kind.REVIEW)
+      return com.deepseekharness.app.util.UiText.text(
+          "[APPROVAL_REQUIRED] 这条命令不在自动放行范围内，需要用户当场批准\n[EXIT=126]");
     if (plan.kind == DeviceShellPolicy.Kind.SENSITIVE_READ
         && (authorizedSmsUser < 0
             || !new com.deepseekharness.app.core.DeviceGrants(ctx).smsReadAllowed()))
@@ -131,6 +135,39 @@ public final class RootShell {
       return runPrivileged(ctx, plan.shell, -1, "root-unrestricted");
     }
     return runPrivileged(ctx, command, authorizedSmsUser, "");
+  }
+
+  /**
+   * 用户已批准的执行入口（{@code Kind.REVIEW}）。
+   *
+   * <p>三条不可省的复核：仍然是 REVIEW 类别（DENY 类不能凭批准绕过，例如冒充受管启动器的
+   * {@code app_process}）、长度与 NUL 仍在预算内、票据未被用过。批准只解锁「按原文本跑一次」，
+   * 不改变 Android 权限、SELinux 或短信闸门。
+   */
+  public static String execApproved(
+      Context ctx,
+      String command,
+      com.deepseekharness.app.util.DeviceCommandApprovals.Ticket ticket) {
+    if (!enabled(ctx))
+      return com.deepseekharness.app.util.UiText.text(
+          "[POLICY_BLOCKED] 未允许 root shell\n[EXIT=126]");
+    if (command == null
+        || command.trim().isEmpty()
+        || command.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+            > DeviceShellPolicy.MAX_SHELL_COMMAND
+        || command.indexOf('\0') >= 0)
+      return com.deepseekharness.app.util.UiText.text(
+          "[POLICY_BLOCKED] APPROVED_COMMAND_UNSUPPORTED\n[EXIT=126]");
+    DeviceShellPolicy.Plan plan =
+        DeviceShellPolicy.inspect(
+            command, new com.deepseekharness.app.core.ConfigStore(ctx).rootPolicyMode());
+    if (plan.kind != DeviceShellPolicy.Kind.REVIEW)
+      return com.deepseekharness.app.util.UiText.text(
+          "[POLICY_BLOCKED] APPROVED_REVIEW_ONLY\n[EXIT=126]");
+    if (ticket == null || !ticket.use(command, 0, android.os.SystemClock.elapsedRealtime()))
+      return com.deepseekharness.app.util.UiText.text(
+          "[APPROVAL_REQUIRED] 批准票据无效、已过期或已用过\n[EXIT=126]");
+    return runPrivileged(ctx, command, -1, "user-approved");
   }
 
   /** Native-only launcher path. Generic RootShell.exec rejects app_process unconditionally. */
