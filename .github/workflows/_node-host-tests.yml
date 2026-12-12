@@ -104,25 +104,6 @@ jobs:
       # test-plugin-semver.cjs 读取生成的 semver 参照；契约节点生成的副本不跨节点传递。
       - name: Prepare semver reference
         run: python3 tools/prepare-semver-reference.py
-      # fork 诊断：把失败用例的日志片段发成 annotation，便于在没有日志下载权限时定位。
-      - name: Surface failing regression logs
-        if: failure()
-        run: |
-          set -u
-          found=0
-          for f in app/build/host-tests/*.log app/build/patch-chains/*.log; do
-            [ -f "$f" ] || continue
-            found=1
-            echo "::error::===== $f ====="
-            tail -n 12 "$f" | sed 's/^/::error::/' || true
-          done
-          [ "$found" = 1 ] || echo "::warning::no regression log files were produced"
-          for j in app/build/host-tests/*.json app/build/patch-chains/*.json; do
-            [ -f "$j" ] || continue
-            echo "::error::===== $j ====="
-            head -c 2000 "$j" | tr '\n' ' ' | sed 's/^/::error::/' || true
-          done
-
       - name: Run host regressions
         env:
           STAGE: ${{ inputs.stage }}
@@ -159,3 +140,22 @@ jobs:
           path: app/build/host-tests
           if-no-files-found: warn
           retention-days: 14
+
+      # fork 诊断：把失败用例的日志片段发成 annotation，便于在没有日志下载权限时定位。
+      - name: Surface failing regression logs
+        if: failure()
+        run: |
+          set -u
+          found=0
+          for f in app/build/host-tests/*.log app/build/patch-chains/*.log; do
+            [ -f "$f" ] || continue
+            found=1
+            echo "::error::===== $f ====="
+            tail -n 12 "$f" | sed 's/^/::error::/' || true
+          done
+          [ "$found" = 1 ] || echo "::warning::no regression log files were produced"
+          for j in app/build/host-tests/*.json app/build/patch-chains/*.json; do
+            [ -f "$j" ] || continue
+            echo "::error::===== $j ====="
+            head -c 2000 "$j" | tr '\n' ' ' | sed 's/^/::error::/' || true
+          done
