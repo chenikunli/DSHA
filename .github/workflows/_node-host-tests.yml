@@ -150,14 +150,14 @@ jobs:
         run: |
           set -u
           found=0
-          for f in app/build/host-tests/*.log app/build/patch-chains/*.log; do
+          for f in $(find app/build/host-tests -name '*.log' | sort); do
             [ -f "$f" ] || continue
             found=1
             echo "::error::===== $f ====="
             tail -n 12 "$f" | sed 's/^/::error::/' || true
           done
           [ "$found" = 1 ] || echo "::warning::no regression log files were produced"
-          for j in app/build/host-tests/*.json app/build/patch-chains/*.json; do
+          for j in $(find app/build/host-tests -name '*.json' | sort); do
             [ -f "$j" ] || continue
             echo "::error::===== $j ====="
             head -c 2000 "$j" | tr '\n' ' ' | sed 's/^/::error::/' || true
