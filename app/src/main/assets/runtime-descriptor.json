@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "runtimeId": "39827ea261dd5e64d76de01ad0378c3b07ef632d0e3360e646594b236684d66e",
+  "runtimeId": "38fb8aecc442965a4ddaf8435a4d37ff90a0aeb852d9bff4e33adcfe8f17f9ee",
   "baseVersion": "10",
   "dshVersion": "0.2.2-rc.1",
   "launcherContract": "DSHA_ARM64_V2",
@@ -17,7 +17,7 @@
     "PtySession.java": "7663d7a1e00867412dee07d4e96b7b3db2c4dcaeb700b31700c0392f60e8ef9a",
     "RootShell.java": "36c548aa4c5bb577318666f174267b70541b50d56281dc4e82dbff1b16476ef5",
     "RootShellMain.java": "0c20f093de7a88f7972133eb9217961671baf3633112d835b1b6d7df3b866efc",
-    "ShellService.java": "147a5ada9ab56f91d4df6c6aa4a3c10daa3caeb8fa9e32d93dc2f45e02441c4c",
+    "ShellService.java": "002b3cbcd75b8de4932ff569a5df387301508e42ffaed8327cec63d6ef730888",
     "TerminalRuntimeService.java": "cc21fd33a6a4b66b7e75d92350525422d537fe8ad691332c2e202190fee987ad",
     "app/src/main/jniLibs/arm64-v8a/libandroidshmem.so": "84475798e07c8174dbbfaec70a827fdb02f19ffa69a589380c13e7507fd0e731",
     "app/src/main/jniLibs/arm64-v8a/libdsha-proroot-compat.so": "175f6b628ad62824c673e75bc0e7e22453d5b9cccbf3920e59d1df1bde4cdd7b",
