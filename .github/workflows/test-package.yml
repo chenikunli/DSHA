@@ -305,3 +305,60 @@ jobs:
             echo
             echo "[APK]($APK_URL) · [证书、固定输入与校验回执]($EVIDENCE_URL)"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # fork 专用：打包成功后直接在本仓库创建 Release 并上传 APK。
+  # 这样产物不依赖 workflow artifact（artifact 14 天过期，且外部下载需要登录）。
+  publish-release:
+    name: Publish fork release
+    needs: [package-sign]
+    if: >-
+      !cancelled()
+      && needs.package-sign.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          pattern: dsha-test-*.apk
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          short="${SHORT_SHA:0:8}"
+          tag="fork-test-${short}"
+          apk=$(ls dist/*.apk | head -1)
+          test -n "$apk"
+          cat > notes.md <<EOF
+          DSHA fork 测试包（分支 \`feat/approval-instead-of-block\`，提交 \`${SHORT_SHA}\`）。
+
+          ## 内容
+          - 新增 \`chroot\` 运行方式（需真实 root）：私有挂载命名空间 + 真换根；缺 \`unshare\`/\`chroot\` 时回退 proot。
+          - 未知/特殊设备命令由「直接拒绝」改为「当场向用户申请」，批准后凭一次性票据执行一次；
+            格式化/刷机/写块设备/递归删存储根等仍会弹出不可逆警告；空命令、NUL、冒充受管启动器、
+            短信 URI 混进脚本继续硬拒。
+
+          ## 产物
+          - 包名 \`dsh.android.client.SunsetRNE\`，签名证书 SHA-256
+            \`b2edcb27152d2c17992755b12661e141855d4f8fc1cd79eddea9c30f6b0cd28f\`（与正式 E7E3 / Mod A4B0 不同，不能覆盖正式包）。
+          - 文件：\`$(basename "$apk")\`，$(du -h "$apk" | cut -f1)。
+
+          ## 已知问题
+          - \`patch-chains\` 主机回归在本 fork 为红（test-prompt-language.mjs / test-android-image-wire.mjs），
+            与本分支改动无关，未修；\`lint\` 偶发无报告崩溃。
+          - 未做真机验收：chroot 挂载/鉴权/停止、批准三通道、Shizuku 新 AIDL、ADB \`su\` 分支均无设备证据。
+          - fork 上 \`runtime-descriptor.json\` 由构建时重新生成，仓库内不钉 launcher 字节（官方分支必须钉）。
+          EOF
+          gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create "$tag" "$apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHORT_SHA" \
+            --title "DSHA fork 测试包 ${short}（chroot + 命令批准）" \
+            --notes-file notes.md \
+            --prerelease
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '"\(.url)\n\(.assets[].name)"'
