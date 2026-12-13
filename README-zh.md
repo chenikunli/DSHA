@@ -87,7 +87,7 @@ DeepSeek Harness（`@deepseek-ai/dsh`）是 DeepSeek 官方的 agent harness，�
 |---|---|
 | 🚫 **零命令行门槛** | 内置离线 Ubuntu rootfs，APK 装完就能用。不装 Termux、不配 pkg、不敲命令 |
 | 🐧 **完整 glibc 环境** | 不是裁剪版：`apt` / PTY / 原生模块 / Python / git 都在。上游插件不用改就能跑 |
-| ⚙️ **双运行时选择** | 默认 proot、可选 proroot；实际性能取决于设备、I/O、缓存和插件，不以历史样本给引擎排名 |
+| ⚙️ **三档运行时选择** | 默认 proot、可选 proroot，本 fork 另加 chroot（需真实 root）；实际性能取决于设备、I/O、缓存和插件，不以历史样本给引擎排名 |
 | 🔌 **手机就是 agent 的手** | 无障碍 + ADB 免 Shizuku 直连 + 独立虚拟屏：读屏、点按、装应用、跑自动化，全部内置 |
 | 💾 **导出后迁移数据** | 「数据与备份」导出无需密码的 `.tar.gz`；数据位置可在存储指南查看，本机副本不保证卸载后存续 |
 | 🩺 **坏了能自己说清哪坏了** | 组件级自检 + 按需修补 + 启动诊断 + 独立应急 DSH；Web 起不来时直接点名是哪个插件 |
@@ -111,7 +111,7 @@ DeepSeek Harness（`@deepseek-ai/dsh`）是 DeepSeek 官方的 agent harness，�
 
 | 能力 | 说明 |
 |---|---|
-| proroot / proot 双运行时 | 默认稳定的 proot；可在「配置」选择 proroot，实际兼容结果依机型 |
+| 三档运行时 | 默认稳定的 proot；可在「配置」选择 proroot（依机型）或 chroot（需真实 root，私有挂载命名空间） |
 | 性能证据 | 有同台有限样本，设备、缓存和插件状态影响明显；见[性能记录](docs/performance-startup-20261022.md)，不作为普遍引擎排名 |
 | 有限兼容回退 | proroot 在鉴权前明确退出且无插件故障时，确认 guest 退出后仅重试一次 proot；慢启动不触发回退 |
 | Node.js 24 + pnpm 10.34.5 | 与上游一致的运行环境，随包锁版本 |

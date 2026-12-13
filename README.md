@@ -89,7 +89,7 @@ Assets: `dsha-0.2.2.apk`, `dsha-0.2.2.apk.sha256`, `DSHA-0.2.2-20261111.0200-sou
 |---|---|
 | 🚫 **Zero command line** | A bundled offline Ubuntu rootfs: install the APK and go. No Termux, no `pkg`, no commands |
 | 🐧 **Full glibc environment** | Not a trimmed build: `apt` / PTY / native modules / Python / git are all there. Upstream plugins run unmodified |
-| ⚙️ **Two runtimes** | proot by default, proroot optional; real-world speed depends on device, I/O, cache and plugins — we don't rank engines from historical samples |
+| ⚙️ **Three runtimes** | proot by default, proroot optional, chroot (needs real root) added by this fork; real-world speed depends on device, I/O, cache and plugins — we don't rank engines from historical samples |
 | 🔌 **The phone is the agent's hands** | Accessibility + ADB without Shizuku + an independent virtual screen: read the screen, tap, install apps, run automation — all built in |
 | 💾 **Export, then migrate** | "Data & backup" exports a password-free `.tar.gz`; the storage guide shows where data lives, and local copies are not guaranteed to survive uninstall |
 | 🩺 **It can tell you what broke** | Per-component self-check, targeted repair, startup diagnostics and an independent recovery DSH; when the web UI won't start it names the plugin |
@@ -113,7 +113,7 @@ Assets: `dsha-0.2.2.apk`, `dsha-0.2.2.apk.sha256`, `DSHA-0.2.2-20261111.0200-sou
 
 | Capability | Details |
 |---|---|
-| proroot / proot | Stable proot by default; proroot selectable in "Configuration", compatibility varies by device |
+| proroot / proot / chroot | Stable proot by default; proroot (device-dependent) or chroot (needs real root, private mount namespace) selectable in "Configuration" |
 | Performance evidence | Same-device samples only; device, cache and plugin state dominate — see [performance notes](docs/performance-startup-20261022.md). Not a general engine ranking |
 | Bounded fallback | If proroot exits before authentication with no plugin fault, proot is retried exactly once after the guest is confirmed gone; slow startups never trigger it |
 | Node.js 24 + pnpm 10.34.5 | Same runtime as upstream, pinned with the package |
