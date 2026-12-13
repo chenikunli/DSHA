@@ -156,7 +156,8 @@ jobs:
       - name: Sign test APK and verify identity
         id: sign
         run: |
-          set -eu
+          set -eux
+          export PS4='+ ${LINENO}: '
           mkdir -p out
           # fork 诊断：把本步骤全部输出落盘，失败时由 Surface signing diagnostics 发出。
           exec > >(tee -a out/sign.log) 2>&1
