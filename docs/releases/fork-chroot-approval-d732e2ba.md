@@ -1,6 +1,6 @@
 # fork 测试包 · chroot 运行方式 + 设备命令改为当场申请（`d732e2ba`）
 
-- Release：<https://github.com/chenikunli/DSHA/releases/tag/fork-test-d732e2ba>（prerelease）
+- Release：<https://github.com/chenikunli/DSHA-Chroot/releases/tag/fork-test-d732e2ba>（prerelease）
 - 产物：`dsha-test-d732e2ba.apk`，316,741,279 B，SHA-256 `edea7e2192d99193121c0fe6f0fd2bcb1dd7398e3add59ceb853fe2a15c9594b`
 - 包名 `dsh.android.client.SunsetRNE`（`.SunsetRNE` 测试变体，与正式 `dsh.android.client` 共存，不能覆盖正式包）
 - 签名证书 SHA-256 `b2edcb27152d2c17992755b12661e141855d4f8fc1cd79eddea9c30f6b0cd28f`
