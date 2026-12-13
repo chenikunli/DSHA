@@ -153,6 +153,9 @@ jobs:
         id: sign
         run: |
           set -eu
+          mkdir -p out
+          # fork 诊断：把本步骤全部输出落盘，失败时由 Surface signing diagnostics 发出。
+          exec > >(tee -a out/sign.log) 2>&1
           buildtools=$(python3 tools/ci-toolchain.py --field buildTools)
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           apksigner="$sdk_root/build-tools/$buildtools/apksigner"
