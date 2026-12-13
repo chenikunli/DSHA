@@ -1,4 +1,9 @@
-# DSHA
+# DSHA Chroot
+
+> **This is a fork of DSHA** (upstream: [DSH-APP/DSHA](https://github.com/DSH-APP/DSHA)). On top of upstream it adds:
+> ① a **`chroot` runtime** (real root, private mount namespace, real root switch);
+> ② **unknown/special device commands ask you first instead of being blocked**, executed once via a single-use approval ticket.
+> Test package from this fork: **[fork-test-d732e2ba](https://github.com/chenikunli/DSHA-Chroot/releases/tag/fork-test-d732e2ba)** (`.SunsetRNE` variant, cannot replace the official package).
 
 <p align="center">
   <b>DeepSeek Harness launcher for Android</b><br>
@@ -7,11 +12,10 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT"></a>
-  <a href="https://github.com/DSH-APP/DSHA/releases/latest"><img src="https://img.shields.io/github/v/release/DSH-APP/DSHA?sort=date&color=blue" alt="release"></a>
-  <a href="https://github.com/DSH-APP/DSHA/stargazers"><img src="https://img.shields.io/github/stars/DSH-APP/DSHA?style=flat" alt="stars"></a>
+  <a href="https://github.com/chenikunli/DSHA-Chroot/releases/latest"><img src="https://img.shields.io/github/v/release/chenikunli/DSHA-Chroot?sort=date&color=blue" alt="release"></a>
+  <a href="https://github.com/chenikunli/DSHA-Chroot/stargazers"><img src="https://img.shields.io/github/stars/chenikunli/DSHA-Chroot?style=flat" alt="stars"></a>
   <img src="https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white" alt="android">
   <img src="https://img.shields.io/badge/arch-arm64--v8a-lightgrey" alt="arch">
-  <a href="https://afdian.com/a/dsha_apk"><img src="https://img.shields.io/badge/Afdian-Sponsor-946CE6?logo=afdian&logoColor=white" alt="Afdian"></a>
 </p>
 
 <p align="center">
@@ -22,58 +26,7 @@
 
 > 🇨🇳 Chinese readers: the complete Simplified Chinese README is **[README-zh.md](README-zh.md)** — product intro, install steps, device channels and FAQ. This file (README.md) is the main English edition of the same document.
 
-> Stable **[v0.2.2 · build357](https://github.com/DSH-APP/DSHA/releases/tag/v0.2.2)** (`0.2.2-20261111.0200-dsh0.2.2-rc.1`): same content as build356, shipped in the official asset layout (APK + full source). Full changes in [CHANGELOG.md](CHANGELOG.md).
-
-## ❤️ Sponsor
-
-Thanks to our sponsors for keeping this project maintained (in no particular order).
-
-<table>
-<tr>
-<td width="56" align="center" valign="top"><a href="https://api-zeno.com"><img src="docs/sponsors/api-zeno.jpg" alt="API-Zeno" width="56"></a></td>
-<td>
-<strong><a href="https://api-zeno.com">API-Zeno</a></strong> offers AI models for use with DSHA.
-<details>
-<summary>API-Zeno details</summary>
-<p>Thanks to <a href="https://api-zeno.com">API-Zeno</a> for sponsoring this project! API-Zeno brings together mainstream AI models from China and abroad for learning, content creation, coding and more. The platform focuses on real-world experience, offering user guides, Q&amp;A and technical support, and can be integrated into DSHA. New users get a ¥5 free credit on sign-up — come and try it!</p>
-</details>
-</td>
-</tr>
-<tr>
-<td width="56" align="center" valign="top"><a href="https://zdxjl.com/register?aff=WDYTNDJ5LT4X"><img src="docs/sponsors/lvluo.jpg" alt="Lvluo Relay" width="56"></a></td>
-<td>
-<strong><a href="https://zdxjl.com/register?aff=WDYTNDJ5LT4X">Lvluo Relay</a></strong> supports coding and image generation.
-<details>
-<summary>Lvluo Relay details</summary>
-<p>Thanks to <a href="https://zdxjl.com/register?aff=WDYTNDJ5LT4X">绿萝中转站 (Lvluo Relay)</a> for sponsoring this project! Lvluo Relay is an AI platform covering models from many vendors: mainstream large models are ready to use on demand, and coding, image generation and more can all be called from one platform. Models from China and abroad are available, new releases land promptly, the service is attentive and the pricing is attractive. Registering through this link gives a 105% top-up bonus.</p>
-</details>
-</td>
-</tr>
-<tr>
-<td width="56" align="center" valign="top"><a href="https://ai.onyxaxis.org/"><img src="docs/sponsors/axis-ai.jpg" alt="Axis AI" width="56"></a></td>
-<td>
-<strong><a href="https://ai.onyxaxis.org/">Axis AI</a></strong> is a free, public-interest AI platform.
-<details>
-<summary>Axis AI details</summary>
-<p>Thanks to <a href="https://ai.onyxaxis.org/">Axis AI</a> for sponsoring this project! Axis AI is a free public-interest AI platform where multiple mainstream models are ready to use. Chat, write code, and generate images from one unified platform.</p>
-</details>
-</td>
-</tr>
-<tr>
-<td width="56" align="center" valign="top"><a href="https://mozhenzhen.com/go/dsha"><img src="docs/sponsors/mozhenzhen-icon.png" alt="Mozhenzhen" width="56"></a></td>
-<td>
-<strong><a href="https://mozhenzhen.com/go/dsha">Mozhenzhen</a></strong> (Partner Pick): free AI price comparisons and model authenticity checks.
-<details>
-<summary>Mozhenzhen details</summary>
-<p>🐼 <strong>Partner Pick · 合作推荐：买 AI 前先查【模真真 Mozhenzhen】/ Stop overpaying for AI — compare prices &amp; verify models free</strong><br>
-2000+ 模型 · 35 万+ 渠道同台比价，5000+ 中转站 · 10 万+ 份报告查假模型与降智 / Compare 2,000+ models across 350K+ listings &amp; audit 5,000+ relays with 100K+ verification reports. 全部免费 · 不卖任何 AI 服务，排名只看数据 / Always Free &amp; Data-Driven 👉 <a href="https://mozhenzhen.com/go/dsha">mozhenzhen.com</a></p>
-<a href="https://mozhenzhen.com/go/dsha"><img src="docs/sponsors/mozhenzhen-banner-en.png" alt="DSHA × Mozhenzhen: compare AI prices and verify models for free"></a>
-</details>
-</td>
-</tr>
-</table>
-
-If this project helps you, you can also support the maintainer on [Afdian](https://afdian.com/a/dsha_apk).
+> Upstream stable **[v0.2.2 · build357](https://github.com/DSH-APP/DSHA/releases/tag/v0.2.2)** (`0.2.2-20261111.0200-dsh0.2.2-rc.1`): same content as build356, shipped in the official asset layout (APK + full source). Full changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Current status
 
@@ -86,9 +39,9 @@ If this project helps you, you can also support the maintainer on [Afdian](https
 | Signing | Historical release certificate, SHA-256 `e7e3a31a75946f2669194c972b3dd0c9aea3fc7c50a8b885d2dee710b22a53f5` |
 | System | Android 11+ (API 30) / arm64-v8a; **Android 10 and below are no longer supported** |
 | Bundled environment | Ubuntu 24.04 arm64 · Node.js 24 · pnpm 10.34.5 · DSH 0.2.2-rc.1 · mobile UI 3.3.5 |
-| Runtime | proot by default, proroot optional (device-dependent) |
+| Runtime | proot by default; proroot optional (device-dependent); **chroot optional (needs real root, added by this fork)** |
 | UI languages | 10: zh / zh-Hant / en / ru / ja / ko / ar / pt / la / fr |
-| Main branch | `main` |
+| This fork branch | `feat/approval-instead-of-block` |
 | License | MIT (inherited from the original) |
 
 ## What this is
@@ -407,7 +360,7 @@ On Windows use `gradlew.bat`; `bash build.sh` wraps the same commands. "Debug" i
 
 ## Community and feedback
 
-- Prefer [GitHub Issues](https://github.com/DSH-APP/DSHA/issues) for problems and suggestions; include device model, Android version, APK version and reproduction steps.
+- Prefer [GitHub Issues](https://github.com/chenikunli/DSHA-Chroot/issues) for problems and suggestions; include device model, Android version, APK version and reproduction steps.
 - Community chat: QQ group **975836806** (also linked from "About" in the app).
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting code; external PRs are reviewed line by line before merging.
 
