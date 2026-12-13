@@ -161,6 +161,8 @@ jobs:
           mkdir -p out
           # fork 诊断：把本步骤全部输出落盘，失败时由 Surface signing diagnostics 发出。
           exec > >(tee -a out/sign.log) 2>&1
+          # fork 诊断：任何命令失败时把行号与该行前后的输出发成 annotation。
+          trap 'rc=$?; echo "::error::SIGN_STEP_FAILED rc=$rc line=$LINENO"; sed -n "$((LINENO>12?LINENO-6:1)),$((LINENO+6))p" out/sign.log | sed "s/^/::error::/"' ERR
           buildtools=$(python3 tools/ci-toolchain.py --field buildTools)
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           apksigner="$sdk_root/build-tools/$buildtools/apksigner"
