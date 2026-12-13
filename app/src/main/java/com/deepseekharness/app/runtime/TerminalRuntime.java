@@ -47,17 +47,24 @@ final class TerminalRuntime {
   static Launch prepare(
       RuntimeLauncher launcher, File rootfs, LaunchSpec spec, String... guestCommand)
       throws IOException {
-    List<String> argv = spec.runtime.baseArgv(rootfs, spec.hardlinks, spec.dataDomain);
-    launcher.bindPreloads(argv);
+    List<String> tail = new ArrayList<>();
     if (guestCommand == null || guestCommand.length == 0) {
-      argv.add("/bin/bash");
-      argv.add("-c");
-      argv.add("stty sane 2>/dev/null || stty echo icanon 2>/dev/null || true; exec /bin/bash -l");
-    } else java.util.Collections.addAll(argv, guestCommand);
+      tail.add("/bin/bash");
+      tail.add("-c");
+      tail.add("stty sane 2>/dev/null || stty echo icanon 2>/dev/null || true; exec /bin/bash -l");
+    } else java.util.Collections.addAll(tail, guestCommand);
     ProcessBuilder probe = new ProcessBuilder("/system/bin/true");
     launcher.environment(probe, spec);
     probe.environment().put("LANG", "C.UTF-8");
     probe.environment().put("LC_ALL", "C.UTF-8");
+    List<String> argv =
+        spec.runtime.launchArgv(
+            rootfs,
+            spec.hardlinks,
+            spec.dataDomain,
+            launcher.preloadBinds(),
+            tail,
+            probe.environment());
     List<String> environment = new ArrayList<>(probe.environment().size());
     probe
         .environment()
@@ -74,13 +81,20 @@ final class TerminalRuntime {
       Process process = null;
       try {
         LaunchSpec spec = spec();
-        List<String> argv = spec.runtime.baseArgv(rootfs, spec.hardlinks, spec.dataDomain);
-        execution.launcher().bindPreloads(argv);
-        argv.add("/bin/bash");
+        ProcessBuilder carrier = new ProcessBuilder("/system/bin/true");
+        execution.launcher().environment(carrier, spec);
+        carrier.environment().put("DSH_CONFIRM", "0");
+        carrier.environment().put("DSH_INTERACTIVE", "1");
+        List<String> argv =
+            spec.runtime.launchArgv(
+                rootfs,
+                spec.hardlinks,
+                spec.dataDomain,
+                execution.launcher().preloadBinds(),
+                List.of("/bin/bash"),
+                carrier.environment());
         ProcessBuilder builder = new ProcessBuilder(argv).redirectErrorStream(true);
-        execution.launcher().environment(builder, spec);
-        builder.environment().put("DSH_CONFIRM", "0");
-        builder.environment().put("DSH_INTERACTIVE", "1");
+        builder.environment().putAll(carrier.environment());
         process = builder.start();
         work.retainUntilExit(process);
         return process;

@@ -1082,13 +1082,14 @@ public final class HttpShellService {
   /** 在发送命令前选一次通道；只有明确返回 ADB 计划时客户端才可连接 ADB。 */
   private String deviceExecute(String command, boolean forceRoot, boolean forceAdb) {
     try {
-      String blockedHost = com.deepseekharness.app.util.HostDeviceCommandGuard.rejection(command);
-      if (blockedHost != null) return completedExecution("policy", blockedHost + "\n[EXIT=126]");
       String planned = devicePlan(command, forceRoot);
       if (!planned.startsWith("{")) return completedExecution("policy", planned + "\n[EXIT=126]");
       org.json.JSONObject plan = new org.json.JSONObject(planned);
       if (plan.optString("kind").equals("DENY"))
         return completedExecution("policy", plan.optString("reason") + "\n[EXIT=126]");
+      // 白名单外的未知/特殊命令：不再直接拒绝，改成当场问用户一次。批准按原文本执行一次。
+      if (plan.optString("kind").equals("REVIEW"))
+        return approvedDeviceExecution(command, forceRoot, forceAdb, plan);
       boolean sms = "sms.read".equals(plan.optString("capability"));
       boolean rawShell = "SHELL".equals(plan.optString("kind"));
       // 通道顺序与判据和虚拟屏共用 DeviceChannelOrder，只选一次；失败不换通道重放。
@@ -1189,16 +1190,89 @@ public final class HttpShellService {
   }
 
   /** ADB 每次发送前向原生策略取计划；计划只包含已验证 argv 或显式 root 原始命令。 */
+  /**
+   * 用户已批准的命令：按原文本执行一次。
+   *
+   * <p>三种结果分开报：{@code APPROVAL_DENIED}（用户点了拒绝）、{@code APPROVAL_TIMEOUT}（期限内没回答，
+   * 例如界面在后台且通知不可用）、{@code APPROVAL_CHANNEL_UNAVAILABLE}（没有任何通道能跑这条命令）。
+   * 都带 126，语义是「本次没有执行」，不是「命令不存在」。
+   */
+  private String approvedDeviceExecution(
+      String command, boolean forceRoot, boolean forceAdb, org.json.JSONObject plan) {
+    boolean destructive = plan.optBoolean("destructive", false);
+    ConfirmationOutcome outcome = deviceConfirmOutcome(command, destructive);
+    switch (outcome) {
+      case UNAVAILABLE:
+        return completedExecution(
+            "policy",
+            com.deepseekharness.app.util.UiText.text(
+                "[APPROVAL_CHANNEL_UNAVAILABLE] 桥已停止或运行代次已变化，未请求批准\n[EXIT=126]"));
+      case NO_ANSWER:
+        return completedExecution(
+            "policy",
+            com.deepseekharness.app.util.UiText.format(
+                "[APPROVAL_TIMEOUT] %s 秒内没有等到确认；请在前台界面或通知里批准后重试\n[EXIT=126]", CONFIRM_TIMEOUT_S));
+      case DENIED:
+        return completedExecution(
+            "policy",
+            com.deepseekharness.app.util.UiText.text("[APPROVAL_DENIED] 用户拒绝执行这条命令\n[EXIT=126]"));
+      default:
+        break;
+    }
+    return runApprovedCommand(command, forceRoot, forceAdb, plan, destructive);
+  }
+
+  /** 票据只在此处签发；执行层凭票放行同一条命令一次。 */
+  private String runApprovedCommand(
+      String command,
+      boolean forceRoot,
+      boolean forceAdb,
+      org.json.JSONObject plan,
+      boolean destructive) {
+    com.deepseekharness.app.util.DeviceCommandApprovals.Ticket ticket =
+        com.deepseekharness.app.util.DeviceCommandApprovals.issue(
+            command,
+            activeRun == null ? 0 : activeRun.generation,
+            destructive,
+            android.os.SystemClock.elapsedRealtime());
+    com.deepseekharness.app.util.DeviceChannelOrder.Choice choice =
+        com.deepseekharness.app.util.DeviceChannelOrder.forDeviceCommand(
+            com.deepseekharness.app.screen.ScreenCapabilities.sample(ctx),
+            com.deepseekharness.app.util.DeviceChannelOrder.Kind.APPROVED,
+            forceRoot,
+            forceAdb);
+    switch (choice.channel) {
+      case com.deepseekharness.app.util.DeviceChannelOrder.ROOT:
+        return completedExecution("root", RootShell.execApproved(ctx, command, ticket));
+      case com.deepseekharness.app.util.DeviceChannelOrder.SHIZUKU:
+        return completedExecution("shizuku", ShizukuShell.execApproved(command));
+      case com.deepseekharness.app.util.DeviceChannelOrder.ADB:
+        {
+          if (!choice.su)
+            return completedExecution(
+                "none",
+                com.deepseekharness.app.util.UiText.text(
+                    "[APPROVAL_CHANNEL_UNAVAILABLE] ADB 侧执行已批准命令需要 su；请改用 root 或 Shizuku 通道\n[EXIT=124]"));
+          try {
+            // guest 助手只认「带 su 的 SHELL 计划」：批准结果按 SHELL 下发，原文本仍在命令字段里。
+            org.json.JSONObject adb = new org.json.JSONObject(plan.toString());
+            adb.put("kind", "SHELL").put("shell", command).put("su", true).put("approved", true);
+            return new org.json.JSONObject().put("state", "adb").put("plan", adb).toString();
+          } catch (org.json.JSONException invalid) {
+            return completedExecution(
+                "policy", "[APPROVAL_CHANNEL_UNAVAILABLE] ADB_PLAN_UNAVAILABLE\n[EXIT=126]");
+          }
+        }
+      default:
+        return completedExecution(
+            "none",
+            com.deepseekharness.app.util.UiText.text(
+                "[APPROVAL_CHANNEL_UNAVAILABLE] 没有可用的设备通道；请先在设备能力授权中启用 root、Shizuku 或 ADB\n[EXIT=124]"));
+    }
+  }
+
   private String devicePlan(String command, boolean root) {
     try {
-      String blockedHost = com.deepseekharness.app.util.HostDeviceCommandGuard.rejection(command);
-      if (blockedHost != null)
-        return new org.json.JSONObject()
-            .put("version", 1)
-            .put("kind", "DENY")
-            .put("reason", blockedHost)
-            .put("argv", new org.json.JSONArray())
-            .toString();
       com.deepseekharness.app.util.DeviceShellPolicy.Mode mode =
           new com.deepseekharness.app.core.ConfigStore(ctx).rootPolicyMode();
       // 放宽档只对真实可用的 root 通道生效；Shizuku/ADB 通用执行器继续按严格档取计划。
@@ -1212,11 +1286,19 @@ public final class HttpShellService {
               root || relaxedRoot
                   ? mode
                   : com.deepseekharness.app.util.DeviceShellPolicy.Mode.STRICT);
+      // 刷机/重启/写块设备这类危险类别不再硬拒：升级成「需要用户批准」，并标记为不可逆。
+      String dangerous = com.deepseekharness.app.util.HostDeviceCommandGuard.dangerous(command);
+      if (dangerous != null
+          && plan.kind != com.deepseekharness.app.util.DeviceShellPolicy.Kind.DENY)
+        plan =
+            com.deepseekharness.app.util.DeviceShellPolicy.requireApproval(
+                command, true, dangerous);
       org.json.JSONObject value =
           new org.json.JSONObject()
               .put("version", 1)
               .put("kind", plan.kind.name())
               .put("reason", plan.reason)
+              .put("destructive", plan.destructive)
               .put("argv", new org.json.JSONArray(plan.argv))
               .put("operands", new org.json.JSONArray(plan.operands))
               .put(
@@ -4356,21 +4438,37 @@ public final class HttpShellService {
 
   /** Generic bridge confirmation; rememberTurn is only exposed when the caller supplies a valid task. */
   private boolean requestUserConfirm(String cmd, boolean[] rememberTurn) {
+    return deviceConfirmOutcome(cmd, false, rememberTurn) == ConfirmationOutcome.ALLOWED;
+  }
+
+  /**
+   * 设备命令确认的三态入口。
+   *
+   * <p>{@code destructive} 只改措辞：命中不可逆类别时把「是否允许」换成明确的不可逆警告，渠道、
+   * 期限（{@code CONFIRM_TIMEOUT_S}）与「一次决议」规则完全不变。
+   */
+  private ConfirmationOutcome deviceConfirmOutcome(String cmd, boolean destructive) {
+    return deviceConfirmOutcome(cmd, destructive, null);
+  }
+
+  private ConfirmationOutcome deviceConfirmOutcome(
+      String cmd, boolean destructive, boolean[] rememberTurn) {
     final PendingConfirmation pending;
     synchronized (LIFECYCLE) {
       BridgeRun run = activeRun;
       if (!running
           || run == null
           || !LIFECYCLE.isCurrent(run.generation)
-          || requestRun.get() != null && requestRun.get() != run) return false;
+          || requestRun.get() != null && requestRun.get() != run)
+        return ConfirmationOutcome.UNAVAILABLE;
       var request = confirmations.begin(run.generation);
-      if (request == null) return false;
+      if (request == null) return ConfirmationOutcome.UNAVAILABLE;
       pending = new PendingConfirmation(request);
       pendingConfirm = pending;
     }
     try {
       synchronized (LIFECYCLE) {
-        if (!currentConfirmation(pending)) return false;
+        if (!currentConfirmation(pending)) return ConfirmationOutcome.UNAVAILABLE;
         showConfirmNotification(cmd, pending);
         OverlayController.askConfirm(
             ctx,
@@ -4382,8 +4480,11 @@ public final class HttpShellService {
       final androidx.fragment.app.FragmentActivity act = ForegroundActivity.current();
       if (act != null) {
         final String prompt =
-            com.deepseekharness.app.util.UiText.format(
-                "模型试图在设备上执行：\n%s\n\n是否允许？", safeDisplay(cmd));
+            destructive
+                ? com.deepseekharness.app.util.UiText.format(
+                    "模型要求执行一条可能不可逆的设备命令：\n%s\n\n只有完全明白后果才选择允许。", safeDisplay(cmd))
+                : com.deepseekharness.app.util.UiText.format(
+                    "这条命令不在自动放行范围内，需要你批准：\n%s\n\n是否允许执行这一次？", safeDisplay(cmd));
         act.runOnUiThread(
             () -> {
               synchronized (LIFECYCLE) {
@@ -4415,18 +4516,24 @@ public final class HttpShellService {
             com.deepseekharness.app.util.UiText.format(
                 "无前台界面且通知权限被拒，确认必然超时拒绝：%s", safeDisplay(cmd)));
       }
-      boolean allowed = pending.request.await(CONFIRM_TIMEOUT_S, TimeUnit.SECONDS);
+      boolean answered = pending.request.await(CONFIRM_TIMEOUT_S, TimeUnit.SECONDS);
       synchronized (LIFECYCLE) {
         BridgeRun run = activeRun;
-        return allowed
-            && running
-            && run != null
-            && run.generation == pending.request.generation
-            && LIFECYCLE.isCurrent(run.generation);
+        boolean current =
+            running
+                && run != null
+                && run.generation == pending.request.generation
+                && LIFECYCLE.isCurrent(run.generation);
+        if (!current) return ConfirmationOutcome.UNAVAILABLE;
+        if (!answered) return ConfirmationOutcome.NO_ANSWER;
+        // issue #123：迟到的「允许」不能被报成「拒绝」，没回答也不能算用户拒绝。
+        Boolean answer = pending.request.answer();
+        if (answer == null) return ConfirmationOutcome.NO_ANSWER;
+        return answer ? ConfirmationOutcome.ALLOWED : ConfirmationOutcome.DENIED;
       }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      return false;
+      return ConfirmationOutcome.NO_ANSWER;
     } finally {
       synchronized (LIFECYCLE) {
         finishConfirmation(pending);

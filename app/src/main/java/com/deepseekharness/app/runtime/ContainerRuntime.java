@@ -35,6 +35,34 @@ public interface ContainerRuntime {
   /** Null dataDomain is an explicit independent rescue domain, never inferred from rootfs parents. */
   List<String> baseArgv(File rootfsDir, boolean hardlinkSupported, File dataDomain);
 
+  /**
+   * 组装<b>完整</b>启动 argv：引擎前缀 + 额外绑定 + guest 命令。
+   *
+   * <p>proot / proroot 的前缀可以直接接命令，默认实现就够；chroot 必须把命令嵌进
+   * {@code su -c} 的脚本里，因此覆盖本方法。所有启动入口（Web、终端、受控命令、应急）都
+   * 只经过这里，避免出现「某个入口只认得 proot 参数」的分裂。
+   *
+   * @param extraBinds 调用方追加的绑定（签名预加载目录、试运行数据目录等）
+   * @param guestArgv 进入 rootfs 之后要执行的 argv
+   * @param environment 本次进程的完整环境快照；只有需要把环境写进脚本的引擎才会使用
+   */
+  default List<String> launchArgv(
+      File rootfsDir,
+      boolean hardlinkSupported,
+      File dataDomain,
+      List<Bind> extraBinds,
+      List<String> guestArgv,
+      java.util.Map<String, String> environment) {
+    List<String> argv = new ArrayList<>(baseArgv(rootfsDir, hardlinkSupported, dataDomain));
+    if (extraBinds != null)
+      for (Bind bind : extraBinds) {
+        argv.add("-b");
+        argv.add(bind.host().equals(bind.guest()) ? bind.host() : bind.host() + ":" + bind.guest());
+      }
+    argv.addAll(guestArgv);
+    return argv;
+  }
+
   /** 设置进程环境（LD_LIBRARY_PATH、TMPDIR 之类）。 */
   void applyEnv(ProcessBuilder pb, File baseDir, File libDir, File tmpDir)
       throws java.io.IOException;
@@ -346,6 +374,157 @@ public interface ContainerRuntime {
    * 污染终端/日志；而且 bind 失败 = 从没绑上，映射它是纯负收益。
    */
   record Bind(String host, String guest) {}
+
+  /**
+   * chroot 运行方式：经 {@code su -c} 在 root 域里建私有挂载命名空间、挂载、chroot 再 exec。
+   *
+   * <p>和前两个引擎的本质区别：proot / proroot 在应用 UID 内做路径翻译，是「影子根」；
+   * chroot 是真的换根 + 真的挂载，宿主的 {@code /data/app}、{@code /system} 不再以宿主路径
+   * 出现在 guest 的路径空间里。代价是必须有真实 root（{@code CAP_SYS_CHROOT} 与
+   * {@code CAP_SYS_ADMIN}），所以可用性同时取决于：root 通道已开启、命令拦截档位为
+   * 「完全放宽」、以及宿主 {@code chroot/unshare} 助手存在。
+   *
+   * <p>停进程语义与 proroot 相同：脚本里没有「随启动器退出而清场」的机制，{@code Process.destroy()}
+   * 只结束 su 这一层，guest 里的 node 会成为孤儿 —— 因此停止仍按 pid 文件 + 出生身份核验，
+   * 由 {@code WebProcessManager} 负责，不能指望杀启动器传播信号。
+   */
+  class Chroot implements ContainerRuntime {
+    private final Context ctx;
+    private final String chrootBinary, unshareBinary, mkdirBinary;
+
+    public Chroot(Context ctx) {
+      this(
+          ctx,
+          com.deepseekharness.app.util.ChrootLaunchPlan.DEFAULT_CHROOT_BINARY,
+          com.deepseekharness.app.util.ChrootLaunchPlan.DEFAULT_UNSHARE_BINARY,
+          "/system/bin/mkdir");
+    }
+
+    public Chroot(Context ctx, String chrootBinary, String unshareBinary, String mkdirBinary) {
+      this.ctx = ctx;
+      this.chrootBinary = chrootBinary;
+      this.unshareBinary = unshareBinary;
+      this.mkdirBinary = mkdirBinary;
+      if (ctx == null) throw new IllegalArgumentException("CHROOT_CONTEXT_MISSING");
+    }
+
+    @Override
+    public String id() {
+      return "chroot";
+    }
+
+    @Override
+    public String displayName() {
+      return com.deepseekharness.app.util.UiText.text("chroot（需 root，真实文件系统隔离）");
+    }
+
+    /** root 通道与档位都写入同一份 SharedPreferences；这里只读，不发 su、不改状态。 */
+    @Override
+    public boolean available() {
+      return unavailableReason().isEmpty();
+    }
+
+    @Override
+    public String unavailableReason() {
+      if (!com.deepseekharness.app.RootShell.enabled(ctx))
+        return com.deepseekharness.app.util.UiText.text("未开启 root 通道：chroot 需要真实 root");
+      if (com.deepseekharness.app.RootShell.executablePath() == null)
+        return com.deepseekharness.app.util.UiText.text("未找到可用的 su：chroot 需要真实 root");
+      if (new com.deepseekharness.app.core.ConfigStore(ctx).rootPolicyMode()
+          != com.deepseekharness.app.util.DeviceShellPolicy.Mode.FULL)
+        return com.deepseekharness.app.util.UiText.text("命令拦截档位不是「完全放宽」：chroot 以真实 root 运行");
+      List<String> missing = new ArrayList<>();
+      if (!new File(chrootBinary).exists()) missing.add(chrootBinary);
+      if (!new File(unshareBinary).exists()) missing.add(unshareBinary);
+      if (!missing.isEmpty())
+        return com.deepseekharness.app.util.UiText.format(
+            "缺少宿主助手（%s）：当前系统无法建立私有挂载命名空间", missing.get(0));
+      return "";
+    }
+
+    /**
+     * chroot 的启动形态是 {@code [su, -c, 脚本]}，没有「前缀 + 命令」这种拼法。
+     * 调用方一律走 {@link #launchArgv}；真被当成 proot 用时应立刻暴露而不是拼出一条废命令。
+     */
+    @Override
+    public List<String> baseArgv(File rootfsDir, boolean hardlinkSupported) {
+      throw new IllegalStateException("CHROOT_REQUIRES_LAUNCH_ARGV");
+    }
+
+    @Override
+    public List<String> baseArgv(File rootfsDir, boolean hardlinkSupported, File dataDomain) {
+      throw new IllegalStateException("CHROOT_REQUIRES_LAUNCH_ARGV");
+    }
+
+    @Override
+    public List<String> launchArgv(
+        File rootfsDir,
+        boolean hardlinkSupported,
+        File dataDomain,
+        List<Bind> extraBinds,
+        List<String> guestArgv,
+        java.util.Map<String, String> environment) {
+      String su = com.deepseekharness.app.RootShell.executablePath();
+      if (su == null) throw new IllegalStateException("CHROOT_ROOT_UNAVAILABLE");
+      List<Bind> mounts =
+          new ArrayList<>(mounts(com.deepseekharness.app.StorageAccess.granted(ctx)));
+      if (dataDomain != null) mounts.addAll(UserDataBindings.pairs(rootfsDir, dataDomain));
+      if (extraBinds != null) mounts.addAll(extraBinds);
+      List<String> flat = new ArrayList<>(mounts.size());
+      for (Bind bind : mounts)
+        flat.add(bind.host().equals(bind.guest()) ? bind.host() : bind.host() + ":" + bind.guest());
+      String script =
+          com.deepseekharness.app.util.ChrootLaunchPlan.script(
+              chrootBinary,
+              unshareBinary,
+              mkdirBinary,
+              rootfsDir.getAbsolutePath(),
+              flat,
+              true,
+              environment,
+              guestArgv);
+      return List.of(su, "-c", script);
+    }
+
+    /**
+     * chroot 的挂载清单与 {@link #binds(boolean)} 不同：真实根下 /dev/fd 之类的自引用软链、
+     * 「运行根自镜像」都不再需要（路径本来就对），而 /dev 必须递归绑定，否则 guest 拿不到
+     * /dev/pts，PTY 终端会直接失效。
+     */
+    static List<Bind> mounts(boolean includePublicStorage) {
+      List<Bind> list = new ArrayList<>();
+      list.add(new Bind("/dev", "/dev"));
+      list.add(new Bind("/sys", "/sys"));
+      list.add(new Bind("/system", "/system"));
+      list.add(new Bind("/apex", "/apex"));
+      if (includePublicStorage) {
+        list.add(new Bind("/storage/emulated/0", "/sdcard"));
+        list.add(new Bind("/storage/emulated/0", "/storage/emulated/0"));
+      }
+      return List.copyOf(list);
+    }
+
+    /** 别的引擎的加载器变量进了真实根只会让 glibc 加载错库；PROOT_NO_SECCOMP 之类一律清掉。 */
+    @Override
+    public void applyEnv(ProcessBuilder pb, File baseDir, File libDir, File tmpDir) {
+      for (String key : new ArrayList<>(pb.environment().keySet()))
+        if (key.startsWith("LD_") || key.startsWith("PROOT_") || key.startsWith("PROROOT_"))
+          pb.environment().remove(key);
+      pb.environment().put("TMPDIR", "/tmp");
+    }
+
+    @Override
+    public void prepare() throws Exception {
+      String reason = unavailableReason();
+      if (!reason.isEmpty()) throw new java.io.IOException("CHROOT_UNAVAILABLE: " + reason);
+      // canExecute() 在 Android 上受 W^X 影响，只认文件是否存在；真正能不能执行由脚本首行复核。
+      if (!new File(chrootBinary).exists())
+        throw new java.io.IOException("CHROOT_EXECUTABLE_MISSING");
+      if (!new File(unshareBinary).exists())
+        throw new java.io.IOException("CHROOT_UNSHARE_MISSING");
+      if (!new File(mkdirBinary).exists()) throw new java.io.IOException("CHROOT_MKDIR_MISSING");
+    }
+  }
 
   /**
    * 容器挂载清单。公共存储（{@code /storage/emulated/0}）只在用户已授权文件访问时挂载；

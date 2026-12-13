@@ -452,6 +452,26 @@ public class ConfigStore {
     prefs.edit().putString(Constants.KEY_CONTAINER_RUNTIME, v ? "proroot" : "proot").apply();
   }
 
+  /** chroot 需要真实 root，只有用户显式选它才会启用；缺省与未知值一律落回 proot。 */
+  public boolean isChroot() {
+    return "chroot".equals(text(Constants.KEY_CONTAINER_RUNTIME, "proot"));
+  }
+
+  /** 统一的运行方式读写入口：只接受三个已知 id，其它值按 proot 处理并写回。 */
+  public String runtimeMode() {
+    return com.deepseekharness.app.util.RuntimeModeLabel.known(
+        text(Constants.KEY_CONTAINER_RUNTIME, "proot"));
+  }
+
+  public void setRuntimeMode(String id) {
+    prefs
+        .edit()
+        .putString(
+            Constants.KEY_CONTAINER_RUNTIME,
+            com.deepseekharness.app.util.RuntimeModeLabel.known(id))
+        .apply();
+  }
+
   /** 首次安装同样默认稳定 proot；只由用户显式选择启用 proroot。 */
   public boolean preferFastColdMode() {
     return preferFastColdModeFrom(prefs.getAll());
@@ -543,17 +563,19 @@ public class ConfigStore {
 
   static com.deepseekharness.app.runtime.RuntimeHostPorts.Settings runtimeSettingsFrom(
       java.util.Map<String, ?> values) {
+    String runtime =
+        com.deepseekharness.app.util.RuntimeModeLabel.known(
+            com.deepseekharness.app.util.PreferenceValue.text(
+                values.get(Constants.KEY_CONTAINER_RUNTIME), "proot"));
     return new com.deepseekharness.app.runtime.RuntimeHostPorts.Settings(
         com.deepseekharness.app.util.ResolverConfig.mode(
             com.deepseekharness.app.util.PreferenceValue.text(values.get("dns_mode"), "auto")),
-        "proroot"
-            .equals(
-                com.deepseekharness.app.util.PreferenceValue.text(
-                    values.get(Constants.KEY_CONTAINER_RUNTIME), "proot")),
+        "proroot".equals(runtime),
         com.deepseekharness.app.util.PreferenceValue.flag(
             values.get("proroot_static_loader"), true),
         com.deepseekharness.app.util.PreferenceValue.flag(
-            values.get("proot_disable_seccomp"), false));
+            values.get("proot_disable_seccomp"), false),
+        "chroot".equals(runtime));
   }
 
   public boolean isLanMode() {

@@ -53,6 +53,21 @@ final class RuntimeExecution {
 
   ContainerRuntime runtime() {
     RuntimeHostPorts.Settings settings = ports.settings();
+    // chroot 优先于 proroot：两者不会同时为真（Settings 构造时即拒绝），这里只是把顺序写明。
+    if (!forceProot && settings.chroot) {
+      ContainerRuntime selected = chroot();
+      try {
+        if (selected.available()) {
+          selected.prepare();
+          return selected;
+        }
+        ports.record(
+            "RUNTIME_SELECTION_FALLBACK", SensitiveData.redact(selected.unavailableReason()));
+      } catch (Exception failure) {
+        ports.record("RUNTIME_SELECTION_FALLBACK", SensitiveData.redact(String.valueOf(failure)));
+      }
+      return proot();
+    }
     try {
       if (!forceProot && android.os.Build.VERSION.SDK_INT >= 26 && settings.proroot) {
         ContainerRuntime selected =
@@ -73,6 +88,10 @@ final class RuntimeExecution {
 
   ContainerRuntime proot() {
     return new ContainerRuntime.Proot(context, nativeFiles.find("libproot.so"));
+  }
+
+  ContainerRuntime chroot() {
+    return new ContainerRuntime.Chroot(context);
   }
 
   LaunchSpec.Builder launch(ContainerRuntime runtime) {

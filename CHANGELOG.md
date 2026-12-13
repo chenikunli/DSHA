@@ -1,3 +1,33 @@
+## 未发布（fork 分支 feat/approval-instead-of-block：未知/特殊设备命令改为向用户申请）
+
+- 策略从「默认拒绝」改为「默认询问」：`DeviceShellPolicy` 新增 `Kind.REVIEW`。白名单外命令、无法识别的参数（`date/settings/pm/dumpsys/find/logcat` 的写入或未知选项）、脚本语法（管道、重定向、`$( )`、反引号、多行）、受保护目录写入、递归删除存储根、以及格式化/分区/SELinux/系统属性/刷机/重启/写块设备等危险类别，全部从 `[POLICY_BLOCKED]` 改为「当场问用户」。危险类别带 `Plan.destructive`，确认框会明确写「可能不可逆」。
+- 仍然硬拒（`Kind.DENY`，批准也不放行）：空命令、NUL/控制字符、超过 `MAX_SHELL_COMMAND`、冒充受管 `app_process` 启动器、把 `content://sms` / `content query` 混进脚本；短信单条查询继续走 `SENSITIVE_READ` 的原生授权闸门，批准不能替代它。
+- 一次性票据 `util/DeviceCommandApprovals`：批准后签发，绑定命令正文 SHA-256、单次使用（`Ticket.use` 后作废）、120 秒失效、可绑桥运行代次；命令不同、代次不同、过期或已用过一律拒绝。`Plan.allowed()` 不再把 `REVIEW` 算作放行。
+- 执行侧收口：`/device/execute` 与 `/exec` 走 `approvedDeviceExecution` → `deviceConfirmOutcome`（三态：允许 / 用户拒绝 / 没有回答，避免把「还没点」报成「拒绝」）；`RootShell.execApproved` 凭票经 `runPrivileged` 执行并二次确认仍是 REVIEW 类别；Shizuku 新增 `IShellService.execApproved`（AIDL 事务号 `+2`，`tools/aidl-stub` 同步），`ShellService.execApproved` 要求调用者是本应用签名进程并按 `sh -c` 执行一次；ADB 侧已批准命令按 `kind=SHELL + su` 下发（guest 助手只认带 su 的 SHELL 计划），无 su 时返回 `APPROVAL_CHANNEL_UNAVAILABLE`。
+- `HostDeviceCommandGuard` 只负责分类（`dangerous()`），不再直接拒绝；`devicePlan` / `RootShell` 把命中项升级成带不可逆标记的批准计划。`DeviceChannelOrder` 新增 `Kind.APPROVED`（三条通道均可，ADB 要求 su）。
+- 失败码新增：`APPROVAL_DENIED` / `APPROVAL_TIMEOUT` / `APPROVAL_CHANNEL_UNAVAILABLE`，都带 `[EXIT=126]`，语义是「本次没有执行」。
+- 文案：10 条新字符串进入 `tools/i18n/messages.json` 与十语翻译（5749 → 5759 条），翻译摘要重钉。
+- 测试：`DeviceShellPolicyReviewTest`（10 例：未知命令/特殊语法→REVIEW、危险类别带 destructive、结构性不可执行仍 DENY、短信不能被批准成脚本、relaxed 档仍标不可逆、白名单仍自动放行）、`DeviceCommandApprovalsTest`（6 例：摘要稳定、单次使用、命令/代次/期限绑定）；`DeviceShellPolicyTest` / `DeviceShellPolicyDeleteTest` 期望同步改为 REVIEW，`HostDeviceCommandGuardTest` 保持不变。本机 javac + JUnitCore 实跑 51 例通过。
+- 受管运行时描述符随之更新：13 个 launcher 输入（`DeviceShellExecutor` / `HttpShellService` / `RootShell` / `ShellService` / `ConfigStore` / `ContainerRuntime` / `RecoveryToolchain` / `RuntimeExecution` / `RuntimeHostPorts` / `RuntimeLauncher` / `TerminalRuntime` / `UserDataBindings` / `DeviceShellPolicy`）的字节摘要与 `runtimeId` 重算为 `38fb8aecc442965a4ddaf8435a4d37ff90a0aeb852d9bff4e33adcfe8f17f9ee`；已装旧运行时的设备会看到一次环境维护（launcher 契约变了）。
+- 收口两处门禁：`ShellService.execApproved` 去掉包裹 `executeArgv`（自身不抛 `IOException`）的冗余 try/catch，否则 javac 报 `exception IOException is never thrown`；6 个新增 Java 文件补进 `tools/java-format-files.json` 采纳清单。
+- fork 测试签名证书轮换：按 `tools/test-signing.py --bootstrap --write-pin` 生成新测试证书（别名 `sunset-test`，指纹 `b2edcb27152d2c17992755b12661e141855d4f8fc1cd79eddea9c30f6b0cd28f`），`ci/test-signing.json` 的钉值随之更新；私钥只在 fork 的 Actions Secrets，公开仓库只有证书与指纹。该证书与 production / upstream 两枚正式证书都不同，产物只能装成 `.SunsetRNE` 测试包。
+- **fork 门禁偏差（必须知道）**：`runtime-descriptor.json` 恢复为上游原样，由构建时 `tools/prepare-runtime-descriptor.py` 重新生成；因此本分支的 `_node-contracts.yml` 跳过 `verify-runtime-descriptor-source.py`（官方分支不得跳过）。`patch-chains` 与 `lint` 在 fork 上不稳定，打包不作为前置。
+- 构建产物：[fork 测试包 `d732e2ba`](docs/releases/fork-chroot-approval-d732e2ba.md)（`.SunsetRNE`，316,741,279 B，SHA-256 `edea7e21…15c9594b`），Release `fork-test-d732e2ba`；回执里同时记录 `patch-chains` 为红与 descriptor 的 fork 偏差。
+- 仓库更名为 **DSHA Chroot**（GitHub 仓库名不允许空格，实际仓库名为 `chenikunli/DSHA-Chroot`，访问地址与 Releases 相应变更；Issues 已为 fork 打开），README 中英版同步：标题、徽章与 Issues 指向 fork，新增 fork 说明与测试包链接；**删除赞助商章节、爱发电徽章与 `docs/sponsors/` 图片**（共 6 张，约 1.5 MB）；「运行时」一行补上 chroot。
+- **未验证**：没有真机验证通知/悬浮条/弹窗三通道的批准链路、Shizuku `execApproved` 的 Binder 兼容（需要重装 APK 才有新 AIDL）与 ADB `su` 分支；未跑 Gradle 全量单测与 APK 构建。批准链路依赖前台界面或通知权限，后台无界面且通知被拒时 60 秒后按 `APPROVAL_TIMEOUT` 返回，不自动放行。
+
+## 未发布（fork 分支 feat/runtime-chroot：新增 chroot 运行方式，需真实 root）
+
+- 新增第三个容器运行方式 `chroot`（`id = chroot`），与 proot（默认）/ proroot（实验）并列，配置页「运行方式」由两档变三档；取值仍写在单一键 `container_runtime`，未知值按 proot 读取且不改写存储（`util/RuntimeModeLabel.known`、`ConfigStore.runtimeMode()` / `setRuntimeMode()`）。
+- 启动形态：`[su, -c, 脚本]`。脚本由纯逻辑类 `util/ChrootLaunchPlan` 生成——外层 `exec unshare -m /bin/sh -c '<正文>'`；正文校验运行根与 `/bin/bash`（失败 `exit 78`＝回退 proot）→ `mount --make-rprivate /` → 挂 procfs 到 `$R/proc` → 按清单递归绑定宿主源到 `$R<guest>` → `export` 筛选后的环境 → `exec chroot $R /bin/bash -c 'cd /root …; exec "$@"' dsha <argv…>`。没有私有挂载命名空间就直接退出，绝不在宿主全局命名空间里挂载后再执行。
+- 可用性三条件同时满足才启用：root 通道已开启且找到 `su`、命令拦截档位为「完全放宽」、宿主存在 `/system/bin/chroot` 与 `/system/bin/unshare`；任一不满足回退 proot 并记录 `RUNTIME_SELECTION_FALLBACK`，配置页保存时直接说明回退原因。`Settings` 中 `chroot` 与 `proroot` 构造期互斥（`RUNTIME_SELECTION_CONFLICT`），冷安装试运行仍只覆盖 proot / proroot。
+- 挂载清单专用：`Chroot.mounts(granted)` 绑定 `/dev`（递归，保证 `/dev/pts` 使 PTY 可用）、`/sys`、`/system`、`/apex`，授权后加 `/sdcard` 与 `/storage/emulated/0`，再加 `UserDataBindings.pairs` 与调用方追加绑定；proot 的 `/dev/fd` 自引用与「运行根自镜像」在真实根下不再需要。
+- 入口收口：新增 `ContainerRuntime.launchArgv(rootfs, hardlinks, dataDomain, extraBinds, guestArgv, environment)`，Web（`RuntimeLauncher`）、PTY / 简易终端（`TerminalRuntime`）、独立应急工具（`RecoveryToolchain`）全部改走它；环境改为先用载体 `ProcessBuilder` 算完再拼 argv（与 `TerminalRuntime.prepare` 同一手法）。`UserDataBindings` 增加结构化 `pairs()`，`-b` 字符串由其派生。
+- 环境与服务：`ChrootLaunchPlan.sanitize` 丢弃 `LD_*` / `PROOT_*` / `PROROOT_*` 后再 `export`，避免把宿主 bionic 加载器变量带进真实根；`ContainerRuntime.Chroot.applyEnv` 同步清理这些变量。
+- 文案：六条新字符串进入 `tools/i18n/messages.json` 与十语翻译目录（catalog 校验通过，5749 条 × 10 语言）。
+- 测试：新增 `ChrootLaunchPlanTest`（11 例：命名空间强制、递归绑定、procfs、argv 逐项转义、环境筛选与非法输入拒绝、cwd 对齐）与 `RuntimeModeSelectionTest`（4 例：取值收敛、草稿计数、旧布尔构造兼容）；本机以 javac + JUnitCore 实跑通过，`ConfigDraftTest` 6 例仍通过。
+- **未验证**：没有真机验证 chroot 的挂载、鉴权、停止与覆盖升级；本机无可用 aapt2 / 完整 Gradle 依赖，未跑 `:app:testStandardDebugUnitTest` 与 `assembleStandardRelease`，也未产出 APK。停止语义沿用 proroot 的 pid + 出生身份路径，需要真机复核。
+
 ## 0.2.2-20261111.0200-dsh0.2.2-rc.1 / build357（0.2.2 正式版：内容与 build356 一致，发布资产按官方格式交付）
 
 - 正式发布 0.2.2：源码与 build356 相同（身份 upstream / 包名 dsh.android.client / E7E3 证书），仅提升 versionCode 到 357 并去掉预发布标记。

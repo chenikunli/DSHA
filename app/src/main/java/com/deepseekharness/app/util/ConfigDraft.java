@@ -9,7 +9,12 @@ import java.util.Objects;
  * 输入框被禁用、保存沿用已存端口，所以端口文本只在固定端口模式下参与比较。
  */
 public final class ConfigDraft {
+  /** 运行方式 id（proot / proroot / chroot），未知值在构造时收敛成 proot。 */
+  public final String runtime;
+
+  /** 历史布尔视图，等价于 {@code "proroot".equals(runtime)}；保留给既有调用点。 */
   public final boolean proroot;
+
   public final boolean automaticPort;
   public final String port;
   public final String dnsMode;
@@ -31,7 +36,32 @@ public final class ConfigDraft {
       boolean desktop,
       boolean checkUpdate,
       boolean overlay) {
-    this.proroot = proroot;
+    this(
+        proroot ? "proroot" : "proot",
+        automaticPort,
+        port,
+        dnsMode,
+        lan,
+        staticLoader,
+        seccompDisabled,
+        desktop,
+        checkUpdate,
+        overlay);
+  }
+
+  public ConfigDraft(
+      String runtime,
+      boolean automaticPort,
+      String port,
+      String dnsMode,
+      boolean lan,
+      boolean staticLoader,
+      boolean seccompDisabled,
+      boolean desktop,
+      boolean checkUpdate,
+      boolean overlay) {
+    this.runtime = RuntimeModeLabel.known(runtime);
+    this.proroot = "proroot".equals(this.runtime);
     this.automaticPort = automaticPort;
     this.port = port == null ? "" : port.trim();
     this.dnsMode = dnsMode == null ? "auto" : dnsMode;
@@ -47,7 +77,7 @@ public final class ConfigDraft {
   public int changesFrom(ConfigDraft saved) {
     if (saved == null) return 0;
     int n = 0;
-    if (proroot != saved.proroot) n++;
+    if (!runtime.equals(saved.runtime)) n++;
     if (automaticPort != saved.automaticPort) n++;
     if (!automaticPort && !port.equals(saved.port)) n++;
     if (!dnsMode.equals(saved.dnsMode)) n++;
@@ -69,7 +99,7 @@ public final class ConfigDraft {
   public boolean equals(Object other) {
     if (!(other instanceof ConfigDraft)) return false;
     ConfigDraft d = (ConfigDraft) other;
-    return proroot == d.proroot
+    return runtime.equals(d.runtime)
         && automaticPort == d.automaticPort
         && port.equals(d.port)
         && dnsMode.equals(d.dnsMode)
@@ -84,7 +114,7 @@ public final class ConfigDraft {
   @Override
   public int hashCode() {
     return Objects.hash(
-        proroot,
+        runtime,
         automaticPort,
         port,
         dnsMode,

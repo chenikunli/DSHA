@@ -3761,5 +3761,21 @@
   "m9027": "Ocultado dos recentes; a notificação permanente e o serviço em segundo plano não são afetados.",
   "m9028": "Guardado; a ocultação aplica-se no próximo arranque",
   "build335_ui_b8303dd168ef": "Descartar o Web da versão anterior e forçar a parada?",
-  "build335_ui_e74a6f26bca8": "A paragem normal não confirmou a saída da versão anterior. A paragem forçada pode interromper escritas.\\n\\nConfirmar termina primeiro o processo antigo; mudanças de identidade são recusadas; cancelar mantém o estado atual."
+  "build335_ui_e74a6f26bca8": "A paragem normal não confirmou a saída da versão anterior. A paragem forçada pode interromper escritas.\\n\\nConfirmar termina primeiro o processo antigo; mudanças de identidade são recusadas; cancelar mantém o estado atual.",
+  "chroot_ui_1ffa9017a2": "chroot (requer root, isolamento real)",
+  "chroot_ui_60c0469617": "Canal root desligado: chroot requer root real",
+  "chroot_ui_64e9688a6d": "Nenhum su utilizável encontrado: chroot requer root real",
+  "chroot_ui_9b2301516c": "O nível de bloqueio de comandos não está totalmente relaxado: chroot roda como root real",
+  "chroot_ui_d9abe5688b": "Auxiliar do host ausente (%s): este sistema não consegue criar um namespace de montagem privado",
+  "chroot_ui_b2cfeaa682": "Salvo; o chroot não está disponível (%s) e a inicialização usará proot",
+  "approval_ui_5f4d89e5e5": "O modelo quer executar um comando de dispositivo que pode ser irreversível:\n%s\n\nSó permita se entender as consequências.",
+  "approval_ui_660efbde2a": "Este comando não está na lista automática e precisa da sua aprovação:\n%s\n\nPermitir apenas desta vez?",
+  "approval_ui_ee63eb2aec": "Sem confirmação em %s segundos; aprove no app ou na notificação e tente novamente",
+  "approval_ui_56af08d1c3": "O usuário recusou este comando",
+  "approval_ui_a469183d06": "O bridge parou ou a execução mudou; a aprovação não foi solicitada",
+  "approval_ui_a8fb748c9c": "Nenhum canal de dispositivo disponível; ative root, Shizuku ou ADB em permissões do dispositivo",
+  "approval_ui_efa3d56472": "Executar um comando aprovado via ADB exige su; use o canal root ou Shizuku",
+  "approval_ui_4c87fadb7a": "Este comando não está na lista automática e exige aprovação do usuário",
+  "approval_ui_e50ec116ed": "O bilhete de aprovação é inválido, expirou ou já foi usado",
+  "approval_ui_f7f585fd13": "Operação irreversível (%s): flash, reinício, particionamento ou escrita em dispositivo de bloco"
 }

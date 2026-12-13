@@ -146,18 +146,21 @@ public class ConfigFragment extends Fragment {
     ((TextView) v.findViewById(R.id.config_repo_link))
         .setText(UiText.choose("项目主页", "Project page"));
     ((TextView) v.findViewById(R.id.config_runtime_title)).setText(UiText.text("运行方式"));
+    // 三档运行方式由 RuntimeModeLabel.ORDER 定义顺序：proot 默认、proroot 实验、chroot 需真实 root。
+    String[] runtimeLabels = new String[com.deepseekharness.app.util.RuntimeModeLabel.ORDER.size()];
+    for (int i = 0; i < runtimeLabels.length; i++)
+      runtimeLabels[i] =
+          com.deepseekharness.app.util.RuntimeModeLabel.name(
+              com.deepseekharness.app.util.RuntimeModeLabel.ORDER.get(i));
     DshaSelectView runtime =
         bindChoice(
             v,
             R.id.config_runtime_choice,
             UiText.choose("运行方式", "Runtime"),
-            new String[] {
-              UiText.choose("proot（默认，稳定）", "proot (default, stable)"),
-              UiText.choose("proroot（可选，实验）", "proroot (optional, experimental)")
-            },
-            c.isProroot() ? 1 : 0,
+            runtimeLabels,
+            com.deepseekharness.app.util.RuntimeModeLabel.ORDER.indexOf(c.runtimeMode()),
             index -> {
-              proroot.setChecked(index == 1);
+              proroot.setChecked(selectedRuntime(index).equals("proroot"));
               renderRuntimeDescription();
             });
     // 行内值显示：去掉下拉框底与内边距，整行点按打开同一个底部选择面板。
@@ -265,7 +268,21 @@ public class ConfigFragment extends Fragment {
                   c.setCheckUpdate(checkUpdate.isChecked());
                   c.setDesktopMode(desktop.isChecked());
                   if (false) c.setGeckoCore(gecko.isChecked());
-                  c.setProroot(proroot.isChecked());
+                  String chosenRuntime = currentRuntime();
+                  c.setRuntimeMode(chosenRuntime);
+                  if ("chroot".equals(chosenRuntime)) {
+                    // 选得上不等于跑得起来：这里只说清为什么本轮会回退，不改用户的选择。
+                    String blocked =
+                        new com.deepseekharness.app.runtime.ContainerRuntime.Chroot(
+                                ctx.getApplicationContext())
+                            .unavailableReason();
+                    if (!blocked.isEmpty())
+                      Toast.makeText(
+                              ctx,
+                              UiText.format("已保存；chroot 暂不可用（%s），启动时会回退 proot", blocked),
+                              Toast.LENGTH_LONG)
+                          .show();
+                  }
                   c.setProrootStaticLoader(staticLoader.isChecked());
                   c.setProotSeccompDisabled(noSeccomp.isChecked());
                   c.setDnsMode(
@@ -319,7 +336,7 @@ public class ConfigFragment extends Fragment {
         });
     // 页尾技术说明（B3）：运行方式 / 端口 / DNS 与配置存放位置；展开后才创建明细。
     ConfigStore techConfig = new ConfigStore(requireContext());
-    String runtimeMode = techConfig.isProroot() ? "proroot" : "proot";
+    String runtimeMode = techConfig.runtimeMode();
     String portMode =
         techConfig.getRequestedWebPort() > 0
             ? String.valueOf(techConfig.getRequestedWebPort())
@@ -510,9 +527,22 @@ public class ConfigFragment extends Fragment {
     }
   }
 
+  /** 选择面板的下标 → 运行方式 id；越界一律回落 proot。 */
+  private String selectedRuntime(int index) {
+    var order = com.deepseekharness.app.util.RuntimeModeLabel.ORDER;
+    return index >= 0 && index < order.size() ? order.get(index) : "proot";
+  }
+
+  /** 当前草稿里的运行方式：以可见的下拉选择为准（隐藏开关只服务旧的无障碍路径）。 */
+  private String currentRuntime() {
+    if (root == null) return "proot";
+    DshaSelectView choice = root.findViewById(R.id.config_runtime_choice);
+    return choice == null ? "proot" : selectedRuntime(choice.getSelectedItemPosition());
+  }
+
   private ConfigDraft storedDraft(ConfigStore c) {
     return new ConfigDraft(
-        c.isProroot(),
+        c.runtimeMode(),
         "auto".equals(c.getWebPortMode()),
         c.getPort(),
         c.getDnsMode(),
@@ -531,7 +561,7 @@ public class ConfigFragment extends Fragment {
         ((android.widget.RadioGroup) root.findViewById(R.id.config_dns_mode))
             .getCheckedRadioButtonId();
     return new ConfigDraft(
-        checked(R.id.config_proroot),
+        currentRuntime(),
         checked(R.id.config_automatic_port),
         ((EditText) root.findViewById(R.id.config_port)).getText().toString(),
         dns == R.id.dns_ipv4 ? "ipv4" : dns == R.id.dns_native ? "native" : "auto",
@@ -592,8 +622,9 @@ public class ConfigFragment extends Fragment {
   private void restoreDraft(@Nullable ConfigDraft d) {
     if (root == null || d == null) return;
     DshaSelectView runtime = root.findViewById(R.id.config_runtime_choice);
-    runtime.setSelection(d.proroot ? 1 : 0);
-    ((CompoundButton) root.findViewById(R.id.config_proroot)).setChecked(d.proroot);
+    runtime.setSelection(com.deepseekharness.app.util.RuntimeModeLabel.ORDER.indexOf(d.runtime));
+    ((CompoundButton) root.findViewById(R.id.config_proroot))
+        .setChecked("proroot".equals(d.runtime));
     ((CompoundButton) root.findViewById(R.id.config_automatic_port)).setChecked(d.automaticPort);
     EditText port = root.findViewById(R.id.config_port);
     port.setText(d.port);

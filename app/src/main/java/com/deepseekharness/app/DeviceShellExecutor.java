@@ -23,6 +23,9 @@ public final class DeviceShellExecutor {
   static String execute(
       String command, Runner runner, com.deepseekharness.app.util.SelfPackageIdentity identity) {
     DeviceShellPolicy.Plan plan = DeviceShellPolicy.inspect(command);
+    if (plan.kind == DeviceShellPolicy.Kind.REVIEW)
+      return com.deepseekharness.app.util.UiText.text(
+          "[APPROVAL_REQUIRED] 这条命令不在自动放行范围内，需要用户当场批准\n[EXIT=126]");
     if (!plan.allowed()) return plan.reason + "\n[EXIT=126]";
     // UserService 不持有 App 的授权记录；短信必须先经过原生授权桥再走 ADB。
     if (plan.kind == DeviceShellPolicy.Kind.SENSITIVE_READ)

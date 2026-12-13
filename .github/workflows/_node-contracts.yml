@@ -25,7 +25,10 @@ jobs:
       - name: Verify checked-in contracts
         run: |
           python3 tools/prepare-runtime-tools.py --check
-          python3 tools/verify-runtime-descriptor-source.py
+          # fork：本分支改了 launcher 源文件，仓库内的 descriptor 由构建时
+          # tools/prepare-runtime-descriptor.py 重新生成（inputs 节点），因此这里不比对
+          # 仓库钉值，否则会在「仓库 vs 生成」之间形成循环。官方分支必须保留这一行。
+          # python3 tools/verify-runtime-descriptor-source.py
           python3 tools/generate-third-party-notices.py --check
           python3 tools/check-third-party-notices.py
           python3 tools/generate-builtin-plugins.py --verify

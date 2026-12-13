@@ -36,12 +36,12 @@ language_source_pins = {
     "tools/i18n/translations-extra/ko.json": "f487fb8d5ac407b02c19e6e63dd1f8c91e6c39d9a60c2a1bfe63d7f798d4b45d",
     "tools/i18n/translations-extra/pt.json": "fc3be5ceaa2c204599dba713b0f08913f9eedbfe69b1cfddd3b36ada33bc0f0d",
     "tools/i18n/translations-extra/ru.json": "965a35131dc1a783ad01bb54ec15d36258f1855ac9574e72607bd4eb21115cf6",
-    "tools/i18n/translations/ar.json": "e039e44420583b58752708d248b6caa9f8b39fbd8674ae9a7384bfc53d44682c",
-    "tools/i18n/translations/fr.json": "fe8f2b488867121176bb3f6912d729f7c3513f5f460cc771c05c387c1c050640",
-    "tools/i18n/translations/ja.json": "220b712907bafa2a0efc1da64606c49ef2c20fa82966a6ee338c0d40424e9542",
-    "tools/i18n/translations/ko.json": "eee78836669c37dfc23817e436f4a6cc36ae98ec8f6c51ff272bf7a937075d7d",
-    "tools/i18n/translations/pt.json": "a5b65f8d63154b782c5b9a03cdc52558817a3e61bc2606959fa99789e2ecc4c0",
-    "tools/i18n/translations/ru.json": "adb4a171fbe12d3035ed38b5e63d71940660d713214239b11eda2d1029c37495",
+    "tools/i18n/translations/ar.json": "3ffff63d0a3998f5011db97c99eee242d35bb76851506c7bf1fc828313c35f23",
+    "tools/i18n/translations/fr.json": "3f0833351ef263fe805a6c93496b93116c25a15f106f9e0c343cacb0cd60b145",
+    "tools/i18n/translations/ja.json": "e337b0caeba7b244f0d124a47c6fd82a3d7650ae97239a1934b8849b5a4d970b",
+    "tools/i18n/translations/ko.json": "6210095563b0d81b601a7972e4f1f59af42d39673ce24d3cc27ee6dc38e82252",
+    "tools/i18n/translations/pt.json": "d7753217f23b6b563d860abaac14b04414a46ee4a8a0a05d1e14ca4bfab23b3e",
+    "tools/i18n/translations/ru.json": "5aab3fce9629d9cda988fc288782b09d96d95fb82ee66d8a7fc8aebec266640e",
 }
 descriptor = json.loads((ROOT / "app/src/main/assets/runtime-descriptor.json").read_text(encoding="utf-8"))
 binary = {".so", ".bin", ".jar", ".aar", ".gz", ".tgz", ".zip", ".png", ".jpg", ".webp", ".pdf", ".keystore"}

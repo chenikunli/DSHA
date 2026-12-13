@@ -30800,5 +30800,135 @@
     "files": [
       "app/src/main/java/com/deepseekharness/app/ui/LaunchFragment.java"
     ]
+  },
+  {
+    "id": "chroot_ui_1ffa9017a2",
+    "zh": "chroot（需 root，真实隔离）",
+    "en": "chroot (needs root, real isolation)",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/util/RuntimeModeLabel.java",
+      "app/src/main/java/com/deepseekharness/app/runtime/ContainerRuntime.java"
+    ]
+  },
+  {
+    "id": "chroot_ui_60c0469617",
+    "zh": "未开启 root 通道：chroot 需要真实 root",
+    "en": "Root channel is off: chroot needs real root",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/runtime/ContainerRuntime.java"
+    ]
+  },
+  {
+    "id": "chroot_ui_64e9688a6d",
+    "zh": "未找到可用的 su：chroot 需要真实 root",
+    "en": "No usable su found: chroot needs real root",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/runtime/ContainerRuntime.java"
+    ]
+  },
+  {
+    "id": "chroot_ui_9b2301516c",
+    "zh": "命令拦截档位不是「完全放宽」：chroot 以真实 root 运行",
+    "en": "Command guard is not fully relaxed: chroot runs as real root",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/runtime/ContainerRuntime.java"
+    ]
+  },
+  {
+    "id": "chroot_ui_d9abe5688b",
+    "zh": "缺少宿主助手（%s）：当前系统无法建立私有挂载命名空间",
+    "en": "Host helper missing (%s): this system cannot create a private mount namespace",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/runtime/ContainerRuntime.java"
+    ]
+  },
+  {
+    "id": "chroot_ui_b2cfeaa682",
+    "zh": "已保存；chroot 暂不可用（%s），启动时会回退 proot",
+    "en": "Saved; chroot is unavailable (%s) and startup will fall back to proot",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/ConfigFragment.java"
+    ]
+  },
+  {
+    "id": "approval_ui_5f4d89e5e5",
+    "zh": "模型要求执行一条可能不可逆的设备命令：\n%s\n\n只有完全明白后果才选择允许。",
+    "en": "The model wants to run a device command that may be irreversible:\n%s\n\nOnly allow it if you understand the consequences.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/HttpShellService.java"
+    ]
+  },
+  {
+    "id": "approval_ui_660efbde2a",
+    "zh": "这条命令不在自动放行范围内，需要你批准：\n%s\n\n是否允许执行这一次？",
+    "en": "This command is not on the automatic allow list and needs your approval:\n%s\n\nAllow it this once?",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/HttpShellService.java"
+    ]
+  },
+  {
+    "id": "approval_ui_ee63eb2aec",
+    "zh": "%s 秒内没有等到确认；请在前台界面或通知里批准后重试",
+    "en": "No confirmation within %s seconds; approve it in the app or from the notification, then retry",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/HttpShellService.java"
+    ]
+  },
+  {
+    "id": "approval_ui_56af08d1c3",
+    "zh": "用户拒绝执行这条命令",
+    "en": "The user declined this command",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/HttpShellService.java"
+    ]
+  },
+  {
+    "id": "approval_ui_a469183d06",
+    "zh": "桥已停止或运行代次已变化，未请求批准",
+    "en": "The bridge stopped or its run changed; approval was not requested",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/HttpShellService.java"
+    ]
+  },
+  {
+    "id": "approval_ui_a8fb748c9c",
+    "zh": "没有可用的设备通道；请先在设备能力授权中启用 root、Shizuku 或 ADB",
+    "en": "No device channel is available; enable root, Shizuku or ADB under device access first",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/HttpShellService.java"
+    ]
+  },
+  {
+    "id": "approval_ui_efa3d56472",
+    "zh": "ADB 侧执行已批准命令需要 su；请改用 root 或 Shizuku 通道",
+    "en": "Running an approved command over ADB needs su; use the root or Shizuku channel",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/HttpShellService.java"
+    ]
+  },
+  {
+    "id": "approval_ui_4c87fadb7a",
+    "zh": "这条命令不在自动放行范围内，需要用户当场批准",
+    "en": "This command is not on the automatic allow list; it needs the user's approval first",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/DeviceShellExecutor.java",
+      "app/src/main/java/com/deepseekharness/app/RootShell.java"
+    ]
+  },
+  {
+    "id": "approval_ui_e50ec116ed",
+    "zh": "批准票据无效、已过期或已用过",
+    "en": "The approval ticket is invalid, expired or already used",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/RootShell.java"
+    ]
+  },
+  {
+    "id": "approval_ui_f7f585fd13",
+    "zh": "命中不可逆设备操作（%s）：刷机、重启、分区或写块设备",
+    "en": "Irreversible device operation (%s): flashing, reboot, partitioning or writing a block device",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/util/HostDeviceCommandGuard.java"
+    ]
   }
 ]

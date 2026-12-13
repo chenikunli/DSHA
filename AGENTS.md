@@ -91,7 +91,7 @@ bash build.sh :app:testStandardDebugUnitTest   # 全量单测
 - `Query`：逐参数名匹配（`indexOf(key+"=")` 会被后缀劫持，已修）；「参数为空」≠「参数不存在」。
 - `BackupScope`：部分备份绝不叫 `DSHA-backup-*`（否则老版本当全量恢复会清掉配置与插件）；`dshPaths` 与 `mergeSubdirs` 一一对应。
 - `WebProcSel`：认得出 dsh 进程、**绝不误杀 proot/proroot**（杀到容器启动器 = 环境连 App 一起带走）。
-- `DeviceShellPolicy`：白名单默认拒绝，只接受可完整识别的单条 argv，不执行用户提供的 shell 程序。
+- `DeviceShellPolicy`：白名单内的单条 argv 自动放行；白名单外、参数不识别、脚本语法与危险类别一律 `Kind.REVIEW`（要用户当场批准，危险类别带不可逆标记），只有结构性不可执行（空命令、NUL、冒充受管启动器、短信混进脚本）才是 `Kind.DENY`。
 - `HttpProtocol` / `SocketDispatch`：头部字节与总截止独立上限；LAN 连接登记、短请求 / 长流 / 反向 pump 独立有界。
 
 ---
@@ -100,7 +100,7 @@ bash build.sh :app:testStandardDebugUnitTest   # 全量单测
 
 先读 [docs/security-model.md](docs/security-model.md)。要点：
 
-- **设备命令白名单始终开启**（`util/DeviceShellPolicy`）：格式化 / 分区 / SELinux / 系统属性写入直接拒绝；不认识的命令不放行；拦截返回 `[POLICY_BLOCKED]` + 退出码 126，**没有「仍然允许」按钮**。Root / Shizuku / ADB 三通道同一套策略。
+- **设备命令策略始终开启**（`util/DeviceShellPolicy`）：白名单内自动执行；白名单外的未知/特殊命令、格式化/分区/SELinux/系统属性写入/刷机/写块设备等改为**当场向用户申请**（`Kind.REVIEW` → 通知 + 悬浮条 + 弹窗三通道，批准后凭一次性票据执行一次，未批准或超时返回 126）。票据绑定命令 SHA-256、单次使用、120 秒失效、可绑桥代次（`util/DeviceCommandApprovals`）。结构性不可执行（空命令、NUL、冒充受管启动器、短信混进脚本）仍直接 `[POLICY_BLOCKED]` + 126，批准也不放行。Root / Shizuku / ADB 三通道同一套策略。
 - **桥的凭据护栏**（`util/BridgePathPolicy`）：`/app/export`、`/app/readfile` 拒绝 `.dsh` / `.ssh` / `.android` 等凭据区；字符串判据 + `getCanonicalPath()` 双重核验，堵软链接绕法。
 - **最小权限默认**：所有敏感能力（ADB、Root、短信、传感器、位置、悬浮窗、LAN）默认关闭、可撤销；最小配置下 DSHA 照常跑 dsh。
 - **备份凭据排除**：桥 token 整文件排除；`.credentials.yaml` 字段级剔除本机密钥、保留用户 API key。

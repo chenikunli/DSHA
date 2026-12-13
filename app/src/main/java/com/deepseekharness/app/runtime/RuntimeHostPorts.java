@@ -23,16 +23,33 @@ public final class RuntimeHostPorts {
 
   public static final class Settings {
     public final String dnsMode;
-    public final boolean proroot, staticLoader, disableProotSeccomp;
+    public final boolean proroot, staticLoader, disableProotSeccomp, chroot;
 
     public Settings(
         String dnsMode, boolean proroot, boolean staticLoader, boolean disableProotSeccomp) {
+      this(dnsMode, proroot, staticLoader, disableProotSeccomp, false);
+    }
+
+    public Settings(
+        String dnsMode,
+        boolean proroot,
+        boolean staticLoader,
+        boolean disableProotSeccomp,
+        boolean chroot) {
       if (dnsMode == null || !dnsMode.matches("auto|ipv4|native"))
         throw new IllegalArgumentException("RUNTIME_DNS_MODE");
+      if (proroot && chroot) throw new IllegalArgumentException("RUNTIME_SELECTION_CONFLICT");
       this.dnsMode = dnsMode;
       this.proroot = proroot;
       this.staticLoader = staticLoader;
       this.disableProotSeccomp = disableProotSeccomp;
+      this.chroot = chroot;
+    }
+
+    /** 本次实际要尝试的引擎 id，与 {@code ContainerRuntime.id()} 一一对应。 */
+    public String runtimeId() {
+      if (chroot) return "chroot";
+      return proroot ? "proroot" : "proot";
     }
   }
 

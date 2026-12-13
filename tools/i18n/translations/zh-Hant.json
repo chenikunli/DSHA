@@ -3761,5 +3761,21 @@
   "m9027": "已從最近任務隱藏；常駐通知與後台服務不受影響",
   "m9028": "已儲存，隱藏將於下次生效",
   "build335_ui_b8303dd168ef": "放棄上一版 Web 並強制結束？",
-  "build335_ui_e74a6f26bca8": "一般停止未確認上一版結束。強制結束可能中斷寫入。\\n\\n確認後先結束舊程序；身分變更會拒絕執行；取消會保留現場。"
+  "build335_ui_e74a6f26bca8": "一般停止未確認上一版結束。強制結束可能中斷寫入。\\n\\n確認後先結束舊程序；身分變更會拒絕執行；取消會保留現場。",
+  "chroot_ui_1ffa9017a2": "chroot（需 root，真實隔離）",
+  "chroot_ui_60c0469617": "未開啟 root 通道：chroot 需要真實 root",
+  "chroot_ui_64e9688a6d": "未找到可用的 su：chroot 需要真實 root",
+  "chroot_ui_9b2301516c": "命令攔截檔位不是「完全放寬」：chroot 以真實 root 執行",
+  "chroot_ui_d9abe5688b": "缺少宿主助手（%s）：目前系統無法建立私有掛載命名空間",
+  "chroot_ui_b2cfeaa682": "已儲存；chroot 暫不可用（%s），啟動時會回退 proot",
+  "approval_ui_5f4d89e5e5": "模型要求執行一條可能不可逆的裝置命令：\n%s\n\n只有完全明白後果才選擇允許。",
+  "approval_ui_660efbde2a": "這條命令不在自動放行範圍內，需要你批准：\n%s\n\n是否允許執行這一次？",
+  "approval_ui_ee63eb2aec": "%s 秒內沒有等到確認；請在前台介面或通知裡批准後重試",
+  "approval_ui_56af08d1c3": "使用者拒絕執行這條命令",
+  "approval_ui_a469183d06": "橋已停止或執行代次已變更，未請求批准",
+  "approval_ui_a8fb748c9c": "沒有可用的裝置通道；請先在裝置能力授權中啟用 root、Shizuku 或 ADB",
+  "approval_ui_efa3d56472": "ADB 端執行已批准命令需要 su；請改用 root 或 Shizuku 通道",
+  "approval_ui_4c87fadb7a": "這條命令不在自動放行範圍內，需要使用者當場批准",
+  "approval_ui_e50ec116ed": "批准票據無效、已過期或已用過",
+  "approval_ui_f7f585fd13": "命中不可逆裝置操作（%s）：刷機、重啟、分區或寫入區塊裝置"
 }

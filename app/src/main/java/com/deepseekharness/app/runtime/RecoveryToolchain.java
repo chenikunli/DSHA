@@ -14,6 +14,7 @@ import com.deepseekharness.app.util.UiText;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.zip.ZipFile;
@@ -124,31 +125,25 @@ final class RecoveryToolchain {
         throw new IOException(UiText.text("个人数据目录无效，已停止操作"));
       ContainerRuntime runtime =
           new ContainerRuntime.Proot(context, nativeFiles.find("libproot.so"));
-      List<String> argv = runtime.baseArgv(root, false, null);
-      launcher.bindPreloads(argv);
+      LaunchSpec spec = LaunchSpec.runtime(runtime).hardlinks(true).build();
+      List<ContainerRuntime.Bind> extra = new ArrayList<>(launcher.preloadBinds());
       // 源数据单独绑定；Bash、glibc、Python 始终来自签名工具根。
-      for (String bind :
-          new String[] {
-            source.getAbsolutePath() + ":/run/dsha-maintenance-root",
-            source.getAbsolutePath() + ":" + source.getAbsolutePath(),
-            home.getAbsolutePath() + ":/root"
-          }) {
-        argv.add("-b");
-        argv.add(bind);
-      }
+      extra.add(new ContainerRuntime.Bind(source.getAbsolutePath(), "/run/dsha-maintenance-root"));
+      extra.add(new ContainerRuntime.Bind(source.getAbsolutePath(), source.getAbsolutePath()));
+      extra.add(new ContainerRuntime.Bind(home.getAbsolutePath(), "/root"));
       File local = fs.child(source, "usr/local");
-      if (fs.stat(local).type.equals("DIRECTORY")) {
-        argv.add("-b");
-        argv.add(local.getAbsolutePath() + ":/usr/local");
-      }
-      argv.add("/bin/bash");
-      argv.add("-c");
-      argv.add(command);
+      if (fs.stat(local).type.equals("DIRECTORY"))
+        extra.add(new ContainerRuntime.Bind(local.getAbsolutePath(), "/usr/local"));
+      ProcessBuilder carrier = new ProcessBuilder("/system/bin/true");
+      launcher.environment(carrier, spec);
+      carrier.environment().put("PROOT_L2S_DIR", new File(root, ".l2s").getAbsolutePath());
+      carrier.environment().put("PATH", "/usr/bin:/bin");
+      List<String> argv =
+          runtime.launchArgv(
+              root, false, null, extra, List.of("/bin/bash", "-c", command), carrier.environment());
       ProcessBuilder builder = new ProcessBuilder(argv).redirectErrorStream(true);
+      builder.environment().putAll(carrier.environment());
       Compat.redirectStdinDevNull(builder);
-      launcher.environment(builder, LaunchSpec.runtime(runtime).hardlinks(true).build());
-      builder.environment().put("PROOT_L2S_DIR", new File(root, ".l2s").getAbsolutePath());
-      builder.environment().put("PATH", "/usr/bin:/bin");
       process = builder.start();
       return BoundedProcessRunner.collect(process, timeoutMs, 256 * 1024, Compat::destroy, onLine);
     } finally {

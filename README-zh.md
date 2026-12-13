@@ -1,4 +1,9 @@
-# DSHA
+# DSHA Chroot
+
+> **这是 DSHA 的 fork**（上游 [DSH-APP/DSHA](https://github.com/DSH-APP/DSHA)）。在上游基础上多两件事：
+> ① 新增 **`chroot` 运行方式**（需真实 root，私有挂载命名空间 + 真换根）；
+> ② **未知/特殊设备命令从「直接拒绝」改为「当场向你申请」**，批准后凭一次性票据执行一次。
+> 本 fork 的测试包：**[fork-test-d732e2ba](https://github.com/chenikunli/DSHA-Chroot/releases/tag/fork-test-d732e2ba)**（`.SunsetRNE` 测试变体，不能覆盖正式包）。
 
 <p align="center">
   <b>DeepSeek Harness 安卓启动器</b><br>
@@ -7,11 +12,10 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT"></a>
-  <a href="https://github.com/DSH-APP/DSHA/releases/latest"><img src="https://img.shields.io/github/v/release/DSH-APP/DSHA?sort=date&color=blue" alt="release"></a>
-  <a href="https://github.com/DSH-APP/DSHA/stargazers"><img src="https://img.shields.io/github/stars/DSH-APP/DSHA?style=flat" alt="stars"></a>
+  <a href="https://github.com/chenikunli/DSHA-Chroot/releases/latest"><img src="https://img.shields.io/github/v/release/chenikunli/DSHA-Chroot?sort=date&color=blue" alt="release"></a>
+  <a href="https://github.com/chenikunli/DSHA-Chroot/stargazers"><img src="https://img.shields.io/github/stars/chenikunli/DSHA-Chroot?style=flat" alt="stars"></a>
   <img src="https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white" alt="android">
   <img src="https://img.shields.io/badge/arch-arm64--v8a-lightgrey" alt="arch">
-  <a href="https://afdian.com/a/dsha_apk"><img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E8%B5%9E%E5%8A%A9-946CE6?logo=afdian&logoColor=white" alt="爱发电"></a>
 </p>
 
 <p align="center">
@@ -20,58 +24,7 @@
 
 > 🤖 下一个 AI / 开发者请先读 **[AGENTS.md](AGENTS.md)**（项目结构、启动契约、踩过的坑），不要先全库扫描。
 
-> 正式版 **[v0.2.2 · build357](https://github.com/DSH-APP/DSHA/releases/tag/v0.2.2)**（`0.2.2-20261111.0200-dsh0.2.2-rc.1`）：内容与 build356 一致，按官方格式交付 APK 与完整源码包。完整改动见 [CHANGELOG.md](CHANGELOG.md)。
-
-## ❤️ 赞助商
-
-感谢赞助商让这个项目能持续维护下去（排名不分先后）。
-
-<table>
-<tr>
-<td width="56" align="center" valign="top"><a href="https://api-zeno.com"><img src="docs/sponsors/api-zeno.jpg" alt="API-Zeno" width="56"></a></td>
-<td>
-<strong><a href="https://api-zeno.com">API-Zeno</a></strong> 提供可接入 DSHA 的 AI 模型。
-<details>
-<summary>查看 API-Zeno 详情</summary>
-<p>感谢 <a href="https://api-zeno.com">API-Zeno</a> 赞助本项目！API-Zeno 汇集国内外主流 AI 模型，满足学习、创作、编程等需求。平台注重实际使用体验，提供操作指南、问题答疑与技术支持，支持在 DSHA 中接入使用。新用户注册即赠 5 元体验额度，欢迎体验！</p>
-</details>
-</td>
-</tr>
-<tr>
-<td width="56" align="center" valign="top"><a href="https://zdxjl.com/register?aff=WDYTNDJ5LT4X"><img src="docs/sponsors/lvluo.jpg" alt="绿萝中转站" width="56"></a></td>
-<td>
-<strong><a href="https://zdxjl.com/register?aff=WDYTNDJ5LT4X">绿萝中转站</a></strong> 支持编程和图片生成。
-<details>
-<summary>查看绿萝中转站详情</summary>
-<p>感谢 <a href="https://zdxjl.com/register?aff=WDYTNDJ5LT4X">绿萝中转站</a> 赞助本项目！绿萝中转站是一个包含多种厂家模型的 AI 平台，多款主流大模型随开随用，写代码、生成图片等等都能在同一平台调用。国内外模型应有尽有，上新及时，服务周到，价格美丽。使用本链接注册可享受充值 105% 优惠。</p>
-</details>
-</td>
-</tr>
-<tr>
-<td width="56" align="center" valign="top"><a href="https://ai.onyxaxis.org/"><img src="docs/sponsors/axis-ai.jpg" alt="Axis AI" width="56"></a></td>
-<td>
-<strong><a href="https://ai.onyxaxis.org/">Axis AI</a></strong> 是免费的公益 AI 平台。
-<details>
-<summary>查看 Axis AI 详情</summary>
-<p>感谢 <a href="https://ai.onyxaxis.org/">Axis AI</a> 赞助本项目！Axis AI 是一个免费的公益 AI 平台，多款主流大模型随开随用，聊天、写代码、生成图片都能在同一平台内实现。</p>
-</details>
-</td>
-</tr>
-<tr>
-<td width="56" align="center" valign="top"><a href="https://mozhenzhen.com/go/dsha"><img src="docs/sponsors/mozhenzhen-icon.png" alt="模真真" width="56"></a></td>
-<td>
-<strong><a href="https://mozhenzhen.com/go/dsha">模真真</a></strong>（合作推荐）：免费比价、验真、查降智。
-<details>
-<summary>查看模真真详情</summary>
-<p>🐼 <strong>合作推荐：买 AI 前先查【模真真】——免费比价、验真、查降智，不花冤枉钱</strong><br>
-2000+ 模型 · 35 万+ 渠道同台比价，5000+ 中转站 · 10 万+ 份验真报告查假模型与降智，每天更新免费额度与公益站合集。全部免费、不卖任何 AI 服务、排名只看数据 👉 <a href="https://mozhenzhen.com/go/dsha">mozhenzhen.com</a></p>
-<a href="https://mozhenzhen.com/go/dsha"><img src="docs/sponsors/mozhenzhen-banner-zh.png" alt="DSHA × 模真真：免费比较 AI 价格和查验模型"></a>
-</details>
-</td>
-</tr>
-</table>
-
-如果本项目对你有帮助，也欢迎在 [爱发电](https://afdian.com/a/dsha_apk) 支持维护者。
+> 上游正式版 **[v0.2.2 · build357](https://github.com/DSH-APP/DSHA/releases/tag/v0.2.2)**（`0.2.2-20261111.0200-dsh0.2.2-rc.1`）：内容与 build356 一致，按官方格式交付 APK 与完整源码包。完整改动见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 当前状态
 
@@ -84,9 +37,9 @@
 | 签名 | 历史发布证书，SHA-256 `e7e3a31a75946f2669194c972b3dd0c9aea3fc7c50a8b885d2dee710b22a53f5` |
 | 系统 | Android 11+（API 30）/ arm64-v8a；**Android 10 及以下不再支持** |
 | 内置环境 | Ubuntu 24.04 arm64 · Node.js 24 · pnpm 10.34.5 · DSH 0.2.2-rc.1 · 移动 UI 3.3.5 |
-| 运行时 | proot 默认，proroot 可选（依机型） |
+| 运行时 | proot 默认；proroot 可选（依机型）；**chroot 可选（需真实 root，本 fork 新增）** |
 | 界面语言 | 10 种：zh / zh-Hant / en / ru / ja / ko / ar / pt / la / fr |
-| 主线分支 | `main` |
+| 本 fork 分支 | `feat/approval-instead-of-block` |
 | 许可 | MIT（沿用原版） |
 
 ## 这是什么
@@ -134,7 +87,7 @@ DeepSeek Harness（`@deepseek-ai/dsh`）是 DeepSeek 官方的 agent harness，�
 |---|---|
 | 🚫 **零命令行门槛** | 内置离线 Ubuntu rootfs，APK 装完就能用。不装 Termux、不配 pkg、不敲命令 |
 | 🐧 **完整 glibc 环境** | 不是裁剪版：`apt` / PTY / 原生模块 / Python / git 都在。上游插件不用改就能跑 |
-| ⚙️ **双运行时选择** | 默认 proot、可选 proroot；实际性能取决于设备、I/O、缓存和插件，不以历史样本给引擎排名 |
+| ⚙️ **三档运行时选择** | 默认 proot、可选 proroot，本 fork 另加 chroot（需真实 root）；实际性能取决于设备、I/O、缓存和插件，不以历史样本给引擎排名 |
 | 🔌 **手机就是 agent 的手** | 无障碍 + ADB 免 Shizuku 直连 + 独立虚拟屏：读屏、点按、装应用、跑自动化，全部内置 |
 | 💾 **导出后迁移数据** | 「数据与备份」导出无需密码的 `.tar.gz`；数据位置可在存储指南查看，本机副本不保证卸载后存续 |
 | 🩺 **坏了能自己说清哪坏了** | 组件级自检 + 按需修补 + 启动诊断 + 独立应急 DSH；Web 起不来时直接点名是哪个插件 |
@@ -158,7 +111,7 @@ DeepSeek Harness（`@deepseek-ai/dsh`）是 DeepSeek 官方的 agent harness，�
 
 | 能力 | 说明 |
 |---|---|
-| proroot / proot 双运行时 | 默认稳定的 proot；可在「配置」选择 proroot，实际兼容结果依机型 |
+| 三档运行时 | 默认稳定的 proot；可在「配置」选择 proroot（依机型）或 chroot（需真实 root，私有挂载命名空间） |
 | 性能证据 | 有同台有限样本，设备、缓存和插件状态影响明显；见[性能记录](docs/performance-startup-20261022.md)，不作为普遍引擎排名 |
 | 有限兼容回退 | proroot 在鉴权前明确退出且无插件故障时，确认 guest 退出后仅重试一次 proot；慢启动不触发回退 |
 | Node.js 24 + pnpm 10.34.5 | 与上游一致的运行环境，随包锁版本 |
@@ -405,7 +358,7 @@ Windows 使用 `gradlew.bat`；也可用 `bash build.sh` 包装命令。测试�
 
 ## 交流与反馈
 
-- 问题与建议优先提 [GitHub Issues](https://github.com/DSH-APP/DSHA/issues)，附机型、Android 版本、APK 版本与复现步骤。
+- 问题与建议优先提 [GitHub Issues](https://github.com/chenikunli/DSHA-Chroot/issues)，附机型、Android 版本、APK 版本与复现步骤。
 - 社区交流：QQ 群 **975836806**（应用内「关于」也提供入口）。
 - 提交代码前请先读 [CONTRIBUTING.md](CONTRIBUTING.md)；外部 PR 需逐行审查后才合并。
 

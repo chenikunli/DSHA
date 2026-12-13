@@ -150,6 +150,30 @@ build330（Android 14 / 6.1.124，proroot v1.2.8 + `libdsha-proroot-compat.so`�
 
 根因在 proroot 闭源 runtime（崩溃 pc / lr offset 稳定），不在 git；本页只记录工具层保护，proroot 本体与升级评估另见 T83，本仓库未修改 proroot。
 
+## 5A. chroot 运行方式（需真实 root，可选）
+
+第三个引擎是 `ContainerRuntime.Chroot`（`id = chroot`），与 proot / proroot 的「影子根」不同：它经 `su -c` 在 root 域里**真的换根、真的挂载**。三者的选择仍是 `ConfigStore` 的单一键 `container_runtime`，取值 `proot`（缺省）/ `proroot` / `chroot`，未知值按 proot 读取但不改写存储（`util/RuntimeModeLabel.known`）。
+
+**为什么必须走 root。** `chroot(2)` 需要 `CAP_SYS_CHROOT`，挂载需要 `CAP_SYS_ADMIN`；应用 UID 两者都没有，proot / proroot 的「root」只是 `-0` 的假身份。因此这条路径的可用性由三点同时决定，缺一即回退 proot 并记录 `RUNTIME_SELECTION_FALLBACK`：
+
+1. root 通道已开启且找到可执行的 `su`（复用 `RootShellCandidates` 的核验，`ContainerRuntime.Chroot` 只读不申请）；
+2. 命令拦截档位为 `FULL`（「完全放宽」）——chroot 以真实 root 运行任意容器命令，不能让严格/放宽档位替用户做出这个决定；
+3. 宿主存在 `/system/bin/chroot` 与 `/system/bin/unshare`。
+
+**启动形态。** argv 只有三项：`[su, -c, 脚本]`，脚本由纯逻辑类 [ChrootLaunchPlan](../app/src/main/java/com/deepseekharness/app/util/ChrootLaunchPlan.java) 生成，外层只做一件事——`exec unshare -m /bin/sh -c '<正文>'`。正文依次：校验运行根与 `/bin/bash`（失败 `exit 78`，即回退 proot）、`mount --make-rprivate /`、`mount -t proc proc $R/proc`、按清单 `mount -o rbind`（回退 `-o bind`）宿主源到 `$R<guest>`、`export` 筛选后的环境、`exec chroot $R /bin/bash -c 'cd /root …; exec "$@"' dsha <argv…>`。
+
+**三条不容退化的约束：**
+
+- **没有私有挂载命名空间就不跑。** 缺 `unshare` 直接 `exit 78`；绝不在宿主全局命名空间里挂载后再执行——那样脚本退出后 `/proc`、`/dev` 仍是别人的 bind，比跑不起来危险得多。
+- **挂载清单专用。** chroot 用 `Chroot.mounts(granted)`（`/dev`、`/sys`、`/system`、`/apex`，授权后加 `/sdcard` 与 `/storage/emulated/0`）+ `UserDataBindings.pairs` + 调用方追加绑定（签名预加载目录、试运行数据）。proot 的 `/dev/fd` 自引用、`/proc/self/fd` 与「运行根自镜像」在真实根下没有意义；`/dev` 必须递归绑定，否则 guest 拿不到 `/dev/pts`，PTY 终端直接失效。
+- **环境不继承加载器变量。** `ChrootLaunchPlan.sanitize` 丢弃 `LD_*` / `PROOT_*` / `PROROOT_*`，其余按原值 `export`；`env -i` 不可用（真实根里不保证有 `/usr/bin/env`），也不依赖 `su` 保留 PATH。
+
+**入口一致性。** 所有启动路径改走 `ContainerRuntime.launchArgv(rootfs, hardlinks, dataDomain, extraBinds, guestArgv, environment)`：proot / proroot 的默认实现仍是「前缀 + `-b` + 命令」，chroot 覆盖它把命令嵌进脚本。Web（[RuntimeLauncher](../app/src/main/java/com/deepseekharness/app/runtime/RuntimeLauncher.java)）、PTY 与简易终端（[TerminalRuntime](../app/src/main/java/com/deepseekharness/app/runtime/TerminalRuntime.java)）、独立应急工具（[RecoveryToolchain](../app/src/main/java/com/deepseekharness/app/runtime/RecoveryToolchain.java)）共用这一个收口，避免出现「某个入口只认得 proot 参数」。环境需要先算完再拼 argv，因此 `RuntimeLauncher.builder()` 用一个从不启动的载体 `ProcessBuilder` 承载环境（与 `TerminalRuntime.prepare` 同一手法）。
+
+**停止与诊断。** chroot 的 `su` 只是启动器，`Process.destroy()` 不会传播到 guest，停止仍按 pid 文件 + 出生身份（见第 6 节），与 proroot 同一条路径。诊断键为 `chroot`（`RuntimeModeLabel.key`），冷安装试运行仍只覆盖 proot / proroot，`Settings.chroot` 与 `proroot` 在构造时互斥（`RUNTIME_SELECTION_CONFLICT`）。
+
+**未验证。** 本页只描述代码契约：本轮没有真机验证 chroot 的挂载、鉴权与停止，也没有做出 APK。可核对的静态入口是 [ChrootLaunchPlanTest](../app/src/test/java/com/deepseekharness/app/util/ChrootLaunchPlanTest.java)（脚本结构、引号成对、环境筛选、非法路径拒绝）与 [RuntimeModeSelectionTest](../app/src/test/java/com/deepseekharness/app/util/RuntimeModeSelectionTest.java)（取值收敛与草稿计数）。
+
 ## 6. 没有 --kill-on-exit 时，停止怎么成立
 
 proot 的实际 argv 包含 `--kill-on-exit`；proroot 当前集成没有这一选项或等价保证，不能给它硬塞 proot 参数。`Process.destroy()` 只作用于持有的 launcher，不足以证明 Node 或其他 guest 后代已经停止。`ContainerRuntime` 顶部关于“按 pid 停”的注释要连同以下身份校验实现阅读，不能理解为任意裸 PID kill。
@@ -185,6 +209,7 @@ proot 的实际 argv 包含 `--kill-on-exit`；proroot 当前集成没有这一�
 | 入口 | 能核对什么 / 不能推出什么 |
 |---|---|
 | [ConfigStoreRuntimeSettingsTest](../app/src/test/java/com/deepseekharness/app/core/ConfigStoreRuntimeSettingsTest.java)、[RuntimeHostPortsTest](../app/src/test/java/com/deepseekharness/app/runtime/RuntimeHostPortsTest.java) | 缺省与快照、成功冷选择保存及变更拒绝；不等于真实 guest 能启动。 |
+| [ChrootLaunchPlanTest](../app/src/test/java/com/deepseekharness/app/util/ChrootLaunchPlanTest.java)、[RuntimeModeSelectionTest](../app/src/test/java/com/deepseekharness/app/util/RuntimeModeSelectionTest.java) | chroot 脚本生成与环境筛选、三档取值收敛；不执行 `su`、不建命名空间、不挂载。 |
 | [ContainerRuntimeEnvironmentTest](../app/src/test/java/com/deepseekharness/app/runtime/ContainerRuntimeEnvironmentTest.java)、[RuntimeLauncherTest](../app/src/test/java/com/deepseekharness/app/runtime/RuntimeLauncherTest.java)、[TerminalRuntimeTest](../app/src/test/java/com/deepseekharness/app/runtime/TerminalRuntimeTest.java) | 实际参数、环境与终端接线；静态 argv 不能证明 Android 已执行。 |
 | [WebRuntimeFallbackTest](../app/src/test/java/com/deepseekharness/app/util/WebRuntimeFallbackTest.java)、[WebProcessSessionTest](../app/src/test/java/com/deepseekharness/app/core/WebProcessSessionTest.java) | 超时/鉴权/插件/代次不触发误重试，launcher/bridge 生命周期。 |
 | [IsolatedInstallProcessTest](../app/src/test/java/com/deepseekharness/app/runtime/IsolatedInstallProcessTest.java)、[BoundedGuestLifetimeTest](../app/src/test/java/com/deepseekharness/app/runtime/BoundedGuestLifetimeTest.java)、[BoundedGuestSessionsTest](../app/src/test/java/com/deepseekharness/app/runtime/BoundedGuestSessionsTest.java) | 前台状态与整组退出分离、未确认状态与工作锁。 |

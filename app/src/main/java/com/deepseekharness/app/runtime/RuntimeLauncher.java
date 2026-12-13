@@ -4,10 +4,14 @@ import android.content.Context;
 import com.deepseekharness.app.util.Compat;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /** One argv/env/process construction path; callers retain lifecycle and exit-proof ownership. */
 final class RuntimeLauncher {
+  /** 只为承载环境而存在的 ProcessBuilder 起点：从不启动，只用来把环境算完。 */
+  private static final String ENVIRONMENT_CARRIER = "/system/bin/true";
+
   private final Context context;
   private final File rootfs, base, lib, tmp;
   private final RuntimeHostPorts ports;
@@ -29,20 +33,28 @@ final class RuntimeLauncher {
       } catch (IOException error) {
         ports.record("DNS_PREPARE", error.getClass().getSimpleName());
       }
-      List<String> argv = spec.runtime.baseArgv(rootfs, spec.hardlinks, spec.dataDomain);
       var apk = context == null ? null : RuntimeApkAssets.get(context);
       File preloads = context == null ? null : RuntimeLauncherAssets.prepare(context, apk);
-      bindPreloads(argv, preloads);
-      for (var bind : spec.binds) {
-        argv.add("-b");
-        argv.add(bind.host() + ":" + bind.guest());
-      }
-      argv.add("/bin/bash");
-      argv.add("-c");
-      argv.add(command);
+      List<ContainerRuntime.Bind> extra = new ArrayList<>(spec.binds);
+      if (preloads != null)
+        extra.add(
+            new ContainerRuntime.Bind(preloads.getAbsolutePath(), RuntimeLauncherAssets.GUEST));
+      // 环境先落到一个不会启动的载体 ProcessBuilder 上：chroot 要把整份环境导出进 su 脚本，
+      // 必须排在拼 argv 之前，而 argv 又只能随 ProcessBuilder 一起给出。终端那条路径用的是
+      // 同一个手法（见 TerminalRuntime.prepare）。
+      ProcessBuilder carrier = new ProcessBuilder(ENVIRONMENT_CARRIER);
+      environment(carrier, spec, preloads, apk);
+      List<String> argv =
+          spec.runtime.launchArgv(
+              rootfs,
+              spec.hardlinks,
+              spec.dataDomain,
+              extra,
+              List.of("/bin/bash", "-c", command),
+              carrier.environment());
       ProcessBuilder builder = new ProcessBuilder(argv).redirectErrorStream(true);
+      builder.environment().putAll(carrier.environment());
       if (!spec.isolated && !spec.pipedInput) Compat.redirectStdinDevNull(builder);
-      environment(builder, spec, preloads, apk);
       if (spec.coldTrace)
         ports.record(
             "EXEC",
@@ -55,7 +67,7 @@ final class RuntimeLauncher {
                 + " staticLoader="
                 + builder.environment().containsKey("PROROOT_STUB_LOADER")
                 + " argv="
-                + argv.subList(0, argv.size() - 3));
+                + (argv.size() > 3 ? argv.subList(0, argv.size() - 3) : argv));
       return builder;
     }
   }
@@ -124,6 +136,13 @@ final class RuntimeLauncher {
 
   void bindPreloads(List<String> argv) throws IOException {
     bindPreloads(argv, context == null ? null : RuntimeLauncherAssets.prepare(context));
+  }
+
+  /** 同一份预加载绑定，给需要自己拼 argv 的引擎（chroot 要把绑定写进挂载清单）。 */
+  List<ContainerRuntime.Bind> preloadBinds() throws IOException {
+    File host = context == null ? null : RuntimeLauncherAssets.prepare(context);
+    if (host == null) return List.of();
+    return List.of(new ContainerRuntime.Bind(host.getAbsolutePath(), RuntimeLauncherAssets.GUEST));
   }
 
   private void bindPreloads(List<String> argv, File host) {

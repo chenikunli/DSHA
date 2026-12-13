@@ -3761,5 +3761,21 @@
   "m9027": "Masqué des applications récentes ; la notification permanente et le service en arrière-plan ne changent pas.",
   "m9028": "Enregistré ; le masquage s’appliquera au prochain lancement",
   "build335_ui_b8303dd168ef": "Abandonner le Web de la version précédente et forcer l’arrêt ?",
-  "build335_ui_e74a6f26bca8": "L’arrêt normal n’a pas confirmé la sortie de la version précédente. L’arrêt forcé peut interrompre des écritures.\\n\\nConfirmer termine d’abord l’ancien processus ; un changement d’identité est refusé ; annuler conserve l’état actuel."
+  "build335_ui_e74a6f26bca8": "L’arrêt normal n’a pas confirmé la sortie de la version précédente. L’arrêt forcé peut interrompre des écritures.\\n\\nConfirmer termine d’abord l’ancien processus ; un changement d’identité est refusé ; annuler conserve l’état actuel.",
+  "chroot_ui_1ffa9017a2": "chroot (root requis, isolation réelle)",
+  "chroot_ui_60c0469617": "Canal root désactivé : chroot exige un vrai root",
+  "chroot_ui_64e9688a6d": "Aucun su utilisable : chroot exige un vrai root",
+  "chroot_ui_9b2301516c": "Le niveau de blocage des commandes n'est pas entièrement relâché : chroot s'exécute en vrai root",
+  "chroot_ui_d9abe5688b": "Assistant hôte manquant (%s) : ce système ne peut pas créer d'espace de montage privé",
+  "chroot_ui_b2cfeaa682": "Enregistré ; chroot indisponible (%s), le démarrage repassera sur proot",
+  "approval_ui_5f4d89e5e5": "Le modèle veut exécuter une commande d'appareil peut-être irréversible :\n%s\n\nN'autorisez que si vous en comprenez les conséquences.",
+  "approval_ui_660efbde2a": "Cette commande n'est pas dans la liste automatique et nécessite votre approbation :\n%s\n\nL'autoriser une seule fois ?",
+  "approval_ui_ee63eb2aec": "Aucune confirmation en %s secondes ; approuvez dans l'application ou la notification, puis réessayez",
+  "approval_ui_56af08d1c3": "L'utilisateur a refusé cette commande",
+  "approval_ui_a469183d06": "Le pont s'est arrêté ou l'exécution a changé ; l'approbation n'a pas été demandée",
+  "approval_ui_a8fb748c9c": "Aucun canal d'appareil disponible ; activez d'abord root, Shizuku ou ADB dans les autorisations",
+  "approval_ui_efa3d56472": "Exécuter une commande approuvée via ADB exige su ; utilisez le canal root ou Shizuku",
+  "approval_ui_4c87fadb7a": "Cette commande n'est pas dans la liste automatique ; elle exige l'approbation immédiate de l'utilisateur",
+  "approval_ui_e50ec116ed": "Le ticket d'approbation est invalide, expiré ou déjà utilisé",
+  "approval_ui_f7f585fd13": "Opération irréversible (%s) : flash, redémarrage, partitionnement ou écriture de périphérique bloc"
 }

@@ -53,6 +53,15 @@ public final class DeviceShellPolicy {
     VIRTUAL_SCREEN,
     /** 用户显式放宽的 root 原始 shell；只能经 RootShell/RootShellMain 的特权路径执行。 */
     SHELL,
+    /**
+     * 需要用户当场批准的未知/特殊命令。
+     *
+     * <p>历史上这一类直接拒绝（{@code [POLICY_BLOCKED]} + 126，没有「仍然允许」）。现在改成
+     * 「先问用户」：批准后按原文本经特权 shell 执行一次，未批准或超时仍返回 126。
+     * {@link Plan#destructive} 为真时对话框必须给出不可逆提示。
+     */
+    REVIEW,
+    /** 结构性不可执行（空命令、NUL、超长、短信混进脚本、受管启动器冒充）：批准也不放行。 */
     DENY
   }
 
@@ -70,14 +79,24 @@ public final class DeviceShellPolicy {
     /** 仅 {@link Kind#SHELL} 使用：生成该计划的档位，供桥与 guest 交叉核验。 */
     public final Mode mode;
 
+    /** 仅 {@link Kind#REVIEW} 使用：批准后要执行的原文本（即用户看到的命令）。 */
+    public final String review;
+
+    /** 仅 {@link Kind#REVIEW} 使用：命中不可逆类别时必须显示强提示。 */
+    public final boolean destructive;
+
     private Plan(
         Kind kind,
         List<String> argv,
         List<String> operands,
         String reason,
         String shell,
-        Mode mode) {
+        Mode mode,
+        String review,
+        boolean destructive) {
       this.kind = kind;
+      this.review = review;
+      this.destructive = destructive;
       this.argv = Collections.unmodifiableList(new ArrayList<>(argv));
       this.operands = Collections.unmodifiableList(new ArrayList<>(operands));
       this.reason = reason;
@@ -85,8 +104,14 @@ public final class DeviceShellPolicy {
       this.mode = mode;
     }
 
+    /** 「可以不经用户批准直接执行」。{@code REVIEW} 不算：它必须先把票据拿到手。 */
     public boolean allowed() {
-      return kind != Kind.DENY;
+      return kind != Kind.DENY && kind != Kind.REVIEW;
+    }
+
+    /** 结构性不可执行（批准也不放行）。 */
+    public boolean denied() {
+      return kind == Kind.DENY;
     }
 
     public String command() {
@@ -138,12 +163,19 @@ public final class DeviceShellPolicy {
   }
 
   private static Plan plan(Kind kind, List<String> args, List<String> paths) {
-    return new Plan(kind, args, paths, "", null, null);
+    return new Plan(kind, args, paths, "", null, null, null, false);
   }
 
   private static Plan shellPlan(String command, Mode mode) {
     return new Plan(
-        Kind.SHELL, Collections.emptyList(), Collections.emptyList(), "", command, mode);
+        Kind.SHELL,
+        Collections.emptyList(),
+        Collections.emptyList(),
+        "",
+        command,
+        mode,
+        null,
+        false);
   }
 
   private static Plan deny(String reason) {
@@ -153,7 +185,37 @@ public final class DeviceShellPolicy {
         Collections.emptyList(),
         "[POLICY_BLOCKED] " + reason,
         null,
-        null);
+        null,
+        null,
+        false);
+  }
+
+  /**
+   * 需要用户批准的未知/特殊命令。
+   *
+   * <p>原文本原样保留：批准后要执行的就是用户看到的那一条，不在中间层重新解释或拼接。
+   * 理由是给人看的（为什么它没能自动放行），{@code destructive} 决定确认框是否展示不可逆警告。
+   */
+  /**
+   * 把一条命令显式升级成「需要用户批准」（危险类别识别在策略之外时使用）。
+   *
+   * <p>DENY 类不可升级：结构性不可执行的东西，批准也不该让它跑起来。
+   */
+  public static Plan requireApproval(String command, boolean destructive, String reason) {
+    return review(reason, destructive, command);
+  }
+
+  private static Plan review(String reason, boolean destructive, String command) {
+    String text = command == null ? "" : command;
+    return new Plan(
+        Kind.REVIEW,
+        Collections.emptyList(),
+        Collections.emptyList(),
+        "[APPROVAL_REQUIRED] " + reason,
+        null,
+        null,
+        text,
+        destructive);
   }
 
   /**
@@ -174,9 +236,17 @@ public final class DeviceShellPolicy {
     if (smsSurface(command)) return deny(UiText.text("短信读取只允许单条 content query，不能混在脚本中"));
     if (effective == Mode.RELAXED) {
       String blocked = irreversible(command);
-      if (blocked != null) return deny(blocked);
+      if (blocked != null) return review(blocked, true, command);
     }
     return shellPlan(command, effective);
+  }
+
+  /** 只抓 URI 形态的短信访问；provider 目录路径由 {@link #smsProviderPath} 分类。 */
+  private static boolean smsScript(String command) {
+    String flat = command.toLowerCase(Locale.ROOT);
+    return flat.contains("content://sms")
+        || flat.contains("content://mms")
+        || flat.contains("content query") && flat.contains("sms");
   }
 
   /** 原始命令里出现短信 provider 痕迹时，不再按普通 shell 放行，堵住复合脚本绕过授权。 */
@@ -238,7 +308,7 @@ public final class DeviceShellPolicy {
     List<String> targets = new ArrayList<>();
     java.util.regex.Matcher match =
         java.util.regex.Pattern.compile(
-                "(?:^|[;&|\\n]|\\bthen\\b|\\bdo\\b)\\s*(?:sudo\\s+)?rm\\b([^;&|\\n]*)")
+                "(?:^|[;&|\\n\"'`(]|\\bthen\\b|\\bdo\\b)\\s*(?:sudo\\s+)?rm\\b([^;&|\\n]*)")
             .matcher(flat);
     while (match.find()) {
       String[] words = match.group(1).replace("\"", "").replace("'", "").trim().split("\\s+");
@@ -311,27 +381,41 @@ public final class DeviceShellPolicy {
     try {
       args = split(command);
     } catch (IllegalArgumentException error) {
-      return deny(error.getMessage());
+      // 控制字符/NUL/超长属于结构性不可执行：批准也不能把它变成一条能跑的命令。
+      if (command == null
+          || command.indexOf('\0') >= 0
+          || command.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_SHELL_COMMAND)
+        return deny(error.getMessage());
+      // 脚本语法本身不带危险语义，但正文里可能藏着 rm -rf / 这类动作：照样标不可逆。
+      return review(error.getMessage(), irreversible(command) != null, command);
     }
     if (args.isEmpty()) return deny(com.deepseekharness.app.util.UiText.text("命令为空"));
     String name = executable(args.get(0));
-    if (name == null) return deny(com.deepseekharness.app.util.UiText.text("只允许系统目录中的已识别命令"));
+    // 脚本化的短信访问（content://sms、content query）不能被批准成任意命令；单条 content query
+    // 仍走 SENSITIVE_READ 的原生授权闸门，直接读 provider 文件路径由受管读路径核验。
+    if (!"content".equals(name) && smsScript(command))
+      return deny(com.deepseekharness.app.util.UiText.text("短信读取只允许单条 content query，不能混在脚本中"));
+    if (name == null)
+      return review(com.deepseekharness.app.util.UiText.text("只允许系统目录中的已识别命令"), false, command);
     if (name.equals("toybox")) {
-      if (args.size() < 2) return deny(com.deepseekharness.app.util.UiText.text("缺少 toybox 子命令"));
+      if (args.size() < 2)
+        return review(com.deepseekharness.app.util.UiText.text("缺少 toybox 子命令"), false, command);
       args.remove(0);
       name = args.get(0);
       if (name.contains("/")) return deny(com.deepseekharness.app.util.UiText.text("不支持嵌套执行器"));
     }
     args.set(0, name);
     if (BLOCK.contains(name) || name.startsWith("mkfs.") || name.startsWith("fsck."))
-      return deny(
-          com.deepseekharness.app.util.UiText.format("禁止设备分区、SELinux、系统属性、挂载或刷机操作：%s", name));
+      return review(
+          com.deepseekharness.app.util.UiText.format("禁止设备分区、SELinux、系统属性、挂载或刷机操作：%s", name),
+          true,
+          command);
     if (READ.contains(name)) {
       if (name.equals("grep")) {
         try {
           GrepReadPaths.collect(args);
         } catch (IllegalArgumentException invalid) {
-          return deny(invalid.getMessage());
+          return review(invalid.getMessage(), false, command);
         }
       }
       return plan(Kind.READ, args, Collections.emptyList());
@@ -347,22 +431,23 @@ public final class DeviceShellPolicy {
     if (name.equals("date")) {
       for (String arg : args.subList(1, args.size()))
         if (!arg.equals("-u") && !arg.equals("-R") && !arg.equals("-I") && !arg.startsWith("+"))
-          return deny(com.deepseekharness.app.util.UiText.text("date 只允许读取时间"));
+          return review(com.deepseekharness.app.util.UiText.text("date 只允许读取时间"), false, command);
       return plan(Kind.READ, args, Collections.emptyList());
     }
     if (name.equals("settings")) {
       int i = 1;
       if (args.size() > 3 && args.get(i).equals("--user")) {
         if (!args.get(i + 1).matches("[0-9]+|current"))
-          return deny(com.deepseekharness.app.util.UiText.text("无法识别用户编号"));
+          return review(com.deepseekharness.app.util.UiText.text("无法识别用户编号"), false, command);
         i += 2;
       }
       if (args.size() <= i + 1 || !set("system secure global").contains(args.get(i + 1)))
-        return deny(com.deepseekharness.app.util.UiText.text("无法识别 settings 参数"));
+        return review(com.deepseekharness.app.util.UiText.text("无法识别 settings 参数"), false, command);
       if (args.get(i).equals("get") && args.size() == i + 3
           || args.get(i).equals("list") && args.size() == i + 2)
         return plan(Kind.READ, args, Collections.emptyList());
-      return deny(com.deepseekharness.app.util.UiText.text("系统设置只允许 get/list，禁止写入"));
+      return review(
+          com.deepseekharness.app.util.UiText.text("系统设置只允许 get/list，禁止写入"), true, command);
     }
     if (name.equals("pm")) {
       if (args.size() == 3 && set("path dump").contains(args.get(1)) && packageName(args.get(2)))
@@ -375,16 +460,17 @@ public final class DeviceShellPolicy {
           String arg = args.get(i);
           if (arg.equals("--user")) {
             if (++i >= args.size() || !args.get(i).matches("[0-9]+|current"))
-              return deny(com.deepseekharness.app.util.UiText.text("无法识别用户编号"));
+              return review(com.deepseekharness.app.util.UiText.text("无法识别用户编号"), false, command);
           } else if (arg.startsWith("-")
               && !set("-f -d -e -s -3 -i -U -u -g -a --show-versioncode").contains(arg))
-            return deny(com.deepseekharness.app.util.UiText.text("未识别的 pm 选项"));
+            return review(com.deepseekharness.app.util.UiText.text("未识别的 pm 选项"), false, command);
           else if (!arg.startsWith("-") && !arg.matches("[A-Za-z0-9_.]+"))
-            return deny(com.deepseekharness.app.util.UiText.text("无法识别应用筛选条件"));
+            return review(com.deepseekharness.app.util.UiText.text("无法识别应用筛选条件"), false, command);
         }
         return plan(Kind.READ, args, Collections.emptyList());
       }
-      return deny(com.deepseekharness.app.util.UiText.text("pm 只允许查询；安装、卸载、清数据和授权不开放给设备命令"));
+      return review(
+          com.deepseekharness.app.util.UiText.text("pm 只允许查询；安装、卸载、清数据和授权不开放给设备命令"), true, command);
     }
     if (name.equals("dumpsys")) {
       if (args.size() == 2
@@ -396,7 +482,8 @@ public final class DeviceShellPolicy {
               || args.get(1).equals("window") && set("windows displays").contains(args.get(2))
               || set("package meminfo").contains(args.get(1)) && packageName(args.get(2))))
         return plan(Kind.READ, args, Collections.emptyList());
-      return deny(com.deepseekharness.app.util.UiText.text("未识别的 dumpsys 参数；禁止用诊断命令改设备状态"));
+      return review(
+          com.deepseekharness.app.util.UiText.text("未识别的 dumpsys 参数；禁止用诊断命令改设备状态"), true, command);
     }
     if (name.equals("find")) return inspectFind(args);
     if (name.equals("logcat")) return inspectLogcat(args);
@@ -415,19 +502,28 @@ public final class DeviceShellPolicy {
       int i = 1;
       if (args.size() > i && set("-9 -15 -KILL -TERM -SIGKILL -SIGTERM").contains(args.get(i))) i++;
       if (name.equals("pkill") && args.size() > i && args.get(i).equals("-x")) i++;
-      if (i >= args.size()) return deny(com.deepseekharness.app.util.UiText.text("缺少进程目标"));
+      if (i >= args.size())
+        return review(com.deepseekharness.app.util.UiText.text("缺少进程目标"), false, command);
       List<String> targets = args.subList(i, args.size());
       for (String target : targets) {
         if (name.equals("kill")) {
           if (WebProcSel.parsePid(target) < 0)
-            return deny(com.deepseekharness.app.util.UiText.text("只接受正数 PID，禁止整组或全部进程信号"));
+            return review(
+                com.deepseekharness.app.util.UiText.text("只接受正数 PID，禁止整组或全部进程信号"), true, command);
         } else if (!packageName(target))
-          return deny(com.deepseekharness.app.util.UiText.text("按名称结束应用必须使用完整包名，禁止模糊匹配"));
+          return review(
+              com.deepseekharness.app.util.UiText.text("按名称结束应用必须使用完整包名，禁止模糊匹配"), false, command);
       }
       return plan(Kind.STOP, args, targets);
     }
     if (FILE.contains(name)) return inspectFile(args);
-    return deny(com.deepseekharness.app.util.UiText.format("不认识的命令不执行：%s", name));
+    // 未知命令也要看正文：`sh -c 'rm -rf /sdcard/DCIM'` 这种把危险动作包进未知执行器的写法，
+    // 确认框必须同样提示不可逆。
+    return review(
+        com.deepseekharness.app.util.UiText.format("不认识的命令不执行：%s", name),
+        irreversible(command) != null
+            || com.deepseekharness.app.util.HostDeviceCommandGuard.dangerous(command) != null,
+        command);
   }
 
   /** 受管 FILE helper 已持有 argv；文件名中的引号只是数据，不再往返 shell 字符串。 */
@@ -690,30 +786,47 @@ public final class DeviceShellPolicy {
         continue;
       }
       if (options && arg.startsWith("-")) {
-        if (arg.length() < 2) return deny(com.deepseekharness.app.util.UiText.text("未识别的文件操作参数"));
+        if (arg.length() < 2)
+          return review(
+              com.deepseekharness.app.util.UiText.text("未识别的文件操作参数"),
+              false,
+              String.join(" ", args));
         for (int j = 1; j < arg.length(); j++)
           if (flags.indexOf(arg.charAt(j)) < 0)
-            return deny(com.deepseekharness.app.util.UiText.text("未识别的文件操作选项"));
+            return review(
+                com.deepseekharness.app.util.UiText.text("未识别的文件操作选项"),
+                recursiveDelete(args),
+                String.join(" ", args));
       } else {
         if (!absolutePath(arg) || hasGlob(arg) || Arrays.asList(arg.split("/")).contains(".."))
-          return deny(com.deepseekharness.app.util.UiText.text("写操作必须使用明确的绝对路径，禁止通配符或上级跳转"));
+          return review(
+              com.deepseekharness.app.util.UiText.text("写操作必须使用明确的绝对路径，禁止通配符或上级跳转"),
+              recursiveDelete(args),
+              String.join(" ", args));
         paths.add(arg);
       }
     }
     int minimum = set("cp mv rename").contains(name) ? 2 : 1;
     if (paths.size() < minimum || name.equals("rename") && paths.size() != 2)
-      return deny(com.deepseekharness.app.util.UiText.text("文件操作参数不完整"));
+      return review(
+          com.deepseekharness.app.util.UiText.text("文件操作参数不完整"), false, String.join(" ", args));
     // 复制只读取源文件；目标、移动源、删除等均必须在普通可写目录。
     List<String> writes =
         name.equals("cp") ? Collections.singletonList(paths.get(paths.size() - 1)) : paths;
     for (String path : writes)
       if (!writeAllowed(path))
-        return deny(com.deepseekharness.app.util.UiText.format("受保护目录只读：%s", path));
+        return review(
+            com.deepseekharness.app.util.UiText.format("受保护目录只读：%s", path),
+            true,
+            String.join(" ", args));
     // 递归删除存储根或它的一级目录 = 清空整块用户数据；更深的子目录仍按普通文件操作处理。
     if (name.equals("rm") && recursiveDelete(args) && !paths.isEmpty()) {
       for (String path : paths)
         if (broadDeleteTarget(path))
-          return deny(com.deepseekharness.app.util.UiText.format("拒绝递归删除存储根或一级目录：%s", path));
+          return review(
+              com.deepseekharness.app.util.UiText.format("拒绝递归删除存储根或一级目录：%s", path),
+              true,
+              String.join(" ", args));
     }
     if (name.equals("rename")) args.set(0, "mv");
     return plan(Kind.FILE, args, paths);
@@ -721,13 +834,19 @@ public final class DeviceShellPolicy {
 
   private static Plan inspectFind(List<String> args) {
     if (args.size() < 2 || !absolutePath(args.get(1)))
-      return deny(com.deepseekharness.app.util.UiText.text("find 需要明确的读取目录"));
+      return review(
+          com.deepseekharness.app.util.UiText.text("find 需要明确的读取目录"),
+          false,
+          String.join(" ", args));
     for (int i = 2; i < args.size(); i++) {
       String arg = args.get(i);
       if (set("-print -print0 -ls -empty").contains(arg)) continue;
       if (set("-name -iname -path -type -maxdepth -mindepth -size -mtime -mmin").contains(arg)
           && ++i < args.size()) continue;
-      return deny(com.deepseekharness.app.util.UiText.text("find 只允许读取条件，禁止 exec/delete 等动作"));
+      return review(
+          com.deepseekharness.app.util.UiText.text("find 只允许读取条件，禁止 exec/delete 等动作"),
+          false,
+          String.join(" ", args));
     }
     return plan(Kind.READ, args, Collections.emptyList());
   }
@@ -742,17 +861,22 @@ public final class DeviceShellPolicy {
       }
       if (arg.equals("-t")) {
         if (++i >= args.size() || !args.get(i).matches("[0-9]{1,5}"))
-          return deny(com.deepseekharness.app.util.UiText.text("无效日志行数"));
+          return review(
+              com.deepseekharness.app.util.UiText.text("无效日志行数"), false, String.join(" ", args));
         finite = true;
         continue;
       }
       if (set("-v -b").contains(arg)) {
         if (++i >= args.size() || !args.get(i).matches("[A-Za-z0-9_,]+"))
-          return deny(com.deepseekharness.app.util.UiText.text("无效日志参数"));
+          return review(
+              com.deepseekharness.app.util.UiText.text("无效日志参数"), false, String.join(" ", args));
         continue;
       }
       if (arg.matches("[A-Za-z0-9_.*-]+:[VDIWEFS]")) continue;
-      return deny(com.deepseekharness.app.util.UiText.text("logcat 只允许读取，禁止清日志、写文件和修改缓冲区"));
+      return review(
+          com.deepseekharness.app.util.UiText.text("logcat 只允许读取，禁止清日志、写文件和修改缓冲区"),
+          false,
+          String.join(" ", args));
     }
     return finite
         ? plan(Kind.READ, args, Collections.emptyList())
