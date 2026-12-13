@@ -11,6 +11,7 @@
 - 受管运行时描述符随之更新：13 个 launcher 输入（`DeviceShellExecutor` / `HttpShellService` / `RootShell` / `ShellService` / `ConfigStore` / `ContainerRuntime` / `RecoveryToolchain` / `RuntimeExecution` / `RuntimeHostPorts` / `RuntimeLauncher` / `TerminalRuntime` / `UserDataBindings` / `DeviceShellPolicy`）的字节摘要与 `runtimeId` 重算为 `38fb8aecc442965a4ddaf8435a4d37ff90a0aeb852d9bff4e33adcfe8f17f9ee`；已装旧运行时的设备会看到一次环境维护（launcher 契约变了）。
 - 收口两处门禁：`ShellService.execApproved` 去掉包裹 `executeArgv`（自身不抛 `IOException`）的冗余 try/catch，否则 javac 报 `exception IOException is never thrown`；6 个新增 Java 文件补进 `tools/java-format-files.json` 采纳清单。
 - fork 测试签名证书轮换：按 `tools/test-signing.py --bootstrap --write-pin` 生成新测试证书（别名 `sunset-test`，指纹 `b2edcb27152d2c17992755b12661e141855d4f8fc1cd79eddea9c30f6b0cd28f`），`ci/test-signing.json` 的钉值随之更新；私钥只在 fork 的 Actions Secrets，公开仓库只有证书与指纹。该证书与 production / upstream 两枚正式证书都不同，产物只能装成 `.SunsetRNE` 测试包。
+- **fork 门禁偏差（必须知道）**：`runtime-descriptor.json` 恢复为上游原样，由构建时 `tools/prepare-runtime-descriptor.py` 重新生成；因此本分支的 `_node-contracts.yml` 跳过 `verify-runtime-descriptor-source.py`（官方分支不得跳过）。`patch-chains` 与 `lint` 在 fork 上不稳定，打包不作为前置。
 - **未验证**：没有真机验证通知/悬浮条/弹窗三通道的批准链路、Shizuku `execApproved` 的 Binder 兼容（需要重装 APK 才有新 AIDL）与 ADB `su` 分支；未跑 Gradle 全量单测与 APK 构建。批准链路依赖前台界面或通知权限，后台无界面且通知被拒时 60 秒后按 `APPROVAL_TIMEOUT` 返回，不自动放行。
 
 ## 未发布（fork 分支 feat/runtime-chroot：新增 chroot 运行方式，需真实 root）
