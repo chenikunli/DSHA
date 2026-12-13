@@ -194,7 +194,11 @@ jobs:
           else
             echo "::warning::一次性测试证书未与 ci/test-signing.json 比对；该产物不能覆盖升级"
           fi
-          python3 tools/verify-dsh-upgrade-apk.py "$apk" > out/apk-runtime-verification.txt
+          if ! python3 tools/verify-dsh-upgrade-apk.py "$apk" > out/apk-runtime-verification.txt 2> out/runtime-verification.err; then
+            echo "::error::RUNTIME_VERIFY_FAILED"
+            tail -n 6 out/runtime-verification.err | sed 's/^/::error::/'
+            exit 1
+          fi
           python3 tools/verify-recovery-apk.py "$apk" > out/apk-recovery-verification.txt
           python3 tools/verify-third-party-apk.py "$apk" --output out/third-party-apk.json
           python3 tools/verify-apk-managed-assets.py "$apk" > out/apk-managed-assets.txt
