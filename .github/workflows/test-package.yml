@@ -115,6 +115,10 @@ jobs:
           artifact: ${{ needs.inputs.outputs.artifact }}
       - name: Build unsigned Standard test package
         run: |
+          set -eu
+          mkdir -p out
+          # fork 诊断：Gradle 全部输出落盘，失败时由 Surface signing diagnostics 发出。
+          exec > >(tee -a out/build.log) 2>&1
           chmod +x gradlew
           case "$RELEASE_IDENTITY" in mod|upstream) ;; *) echo 'unknown release identity'; exit 1 ;; esac
           python3 tools/release-identity.py --check --identity "$RELEASE_IDENTITY" >/dev/null
