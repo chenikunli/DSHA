@@ -113,6 +113,9 @@ jobs:
       - uses: ./.github/actions/restore-handoff
         with:
           artifact: ${{ needs.inputs.outputs.artifact }}
+          # 签名后的核验（verify-dsh-upgrade-apk.py）读取已验证的 raw/managed 跑时夹具，
+          # 缺夹具会直接报 “Run python tools/prepare-test-runtime.py first”。
+          fixture: true
       - name: Build unsigned Standard test package
         run: |
           set -eu
