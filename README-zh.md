@@ -22,7 +22,7 @@
   <a href="README.md">English</a> · <b>简体中文</b> · <a href="https://dsha.cc">官网 dsha.cc</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="docs/security-model.md">安全模型</a> · <a href="AGENTS.md">AGENTS.md（给 AI / 开发者）</a>
 </p>
 
-> 🤖 下一个 AI / 开发者请先读 **[AGENTS.md](AGENTS.md)**（项目结构、启动契约、踩过的坑），不要先全库扫描。
+> 🤖 下一个 AI / 开发者请先读 **[HANDOFF.md](HANDOFF.md)**（本 fork 的交接：两个新能力的架构、门禁偏差、已知陷阱、验证清单、待办），再读 [AGENTS.md](AGENTS.md)（上游项目结构、启动契约、踩过的坑）。
 
 > 上游正式版 **[v0.2.2 · build357](https://github.com/DSH-APP/DSHA/releases/tag/v0.2.2)**（`0.2.2-20261111.0200-dsh0.2.2-rc.1`）：内容与 build356 一致，按官方格式交付 APK 与完整源码包。完整改动见 [CHANGELOG.md](CHANGELOG.md)。
 

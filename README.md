@@ -22,7 +22,7 @@
   <b>English</b> · <a href="README-zh.md">简体中文</a> · <a href="https://dsha.cc">dsha.cc</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/security-model.md">Security model</a> · <a href="AGENTS.md">AGENTS.md (for AI / developers)</a>
 </p>
 
-> 🤖 The next AI / developer should read **[AGENTS.md](AGENTS.md)** first (project layout, startup contract, known traps) instead of scanning the whole tree.
+> 🤖 The next AI / developer should read **[HANDOFF.md](HANDOFF.md)** first (this fork: architecture of the two new capabilities, gate deviations, known traps, verification checklist, todo), then [AGENTS.md](AGENTS.md) (upstream layout, startup contract, known traps).
 
 > 🇨🇳 Chinese readers: the complete Simplified Chinese README is **[README-zh.md](README-zh.md)** — product intro, install steps, device channels and FAQ. This file (README.md) is the main English edition of the same document.
 
