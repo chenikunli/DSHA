@@ -14,6 +14,8 @@
 - **fork 门禁偏差（必须知道）**：`runtime-descriptor.json` 恢复为上游原样，由构建时 `tools/prepare-runtime-descriptor.py` 重新生成；因此本分支的 `_node-contracts.yml` 跳过 `verify-runtime-descriptor-source.py`（官方分支不得跳过）。`patch-chains` 与 `lint` 在 fork 上不稳定，打包不作为前置。
 - 构建产物：[fork 测试包 `d732e2ba`](docs/releases/fork-chroot-approval-d732e2ba.md)（`.SunsetRNE`，316,741,279 B，SHA-256 `edea7e21…15c9594b`），Release `fork-test-d732e2ba`；回执里同时记录 `patch-chains` 为红与 descriptor 的 fork 偏差。
 - 仓库更名为 **DSHA Chroot**（GitHub 仓库名不允许空格，实际仓库名为 `chenikunli/DSHA-Chroot`，访问地址与 Releases 相应变更；Issues 已为 fork 打开），README 中英版同步：标题、徽章与 Issues 指向 fork，新增 fork 说明与测试包链接；**删除赞助商章节、爱发电徽章与 `docs/sponsors/` 图片**（共 6 张，约 1.5 MB）；「运行时」一行补上 chroot。
+- 修 chroot 与宿主停止屏障的冲突：chroot 以真实 root 运行，guest 会把 `/root/.dsha-web.pid`、`.dsha-web.identity`、`.dsha-stopped` 写成 uid 0；切回 proot/proroot 后每次启动都以 `WEB_STOP_RECORD_FOREIGN_UID` 失败（2026-12-13 真机现场）。现在 chroot 在 `exec chroot` 前先以本应用身份建好这三个文件、并对已存在的 root 属主文件执行 `chown <appUid>`，属主不再漂移。
+- 新增交接文档 [`HANDOFF.md`](HANDOFF.md)（给下一个 AI / 开发者：代码位置、两个能力的架构与不变式、门禁偏差、7 类已知陷阱、验证清单、待办）与机器可读状态 [`HANDOFF.state.json`](HANDOFF.state.json)；同时补回被漏掉的两个 provenance 文件 `app/src/main/assets/{dsh-runtime,ubuntu-tools}.inputs.json`。
 - **未验证**：没有真机验证通知/悬浮条/弹窗三通道的批准链路、Shizuku `execApproved` 的 Binder 兼容（需要重装 APK 才有新 AIDL）与 ADB `su` 分支；未跑 Gradle 全量单测与 APK 构建。批准链路依赖前台界面或通知权限，后台无界面且通知被拒时 60 秒后按 `APPROVAL_TIMEOUT` 返回，不自动放行。
 
 ## 未发布（fork 分支 feat/runtime-chroot：新增 chroot 运行方式，需真实 root）

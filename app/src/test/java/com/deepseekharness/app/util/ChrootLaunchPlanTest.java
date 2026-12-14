@@ -186,6 +186,31 @@ public final class ChrootLaunchPlanTest {
   }
 
   @Test
+  public void recordOwnershipFixRunsBeforeChrootExec() {
+    String fix = "chown 10317:10317 '/r/root/.dsha-web.pid' 2>/dev/null";
+    String script =
+        ChrootLaunchPlan.script(
+            "/system/bin/chroot",
+            "/system/bin/unshare",
+            "/system/bin/mkdir",
+            "/r",
+            List.of(),
+            true,
+            environment(),
+            List.of("/bin/bash"),
+            fix);
+    // 属主修复必须在 exec chroot 之前、且在挂载之后：guest 以真实 root 写记录，
+    // 宿主停止屏障按本应用 uid 校验，晚一步就会留下 foreign-uid 记录。
+    int fixAt = script.indexOf("chown 10317");
+    // 正文整体被单引号包裹（引号会转义成 '\''），按字面量找不到 exec 那行；
+    // 取 chroot 路径最后一次出现的位置——它一定是 exec 那一处（前面只有 command -v 的检查）。
+    int execAt = script.lastIndexOf("/system/bin/chroot");
+    assertTrue("修复片段要出现在脚本里", fixAt > 0);
+    assertTrue("修复片段必须在 exec chroot 之前", fixAt < execAt);
+    assertTrue("修复片段要在 unshare 的正文里", fixAt > script.indexOf(" -m "));
+  }
+
+  @Test
   public void guestWorkingDirectoryMatchesOtherEngines() {
     String script = script(List.of());
     assertTrue(script.contains("cd " + ChrootLaunchPlan.GUEST_CWD));

@@ -466,6 +466,11 @@ public interface ContainerRuntime {
         java.util.Map<String, String> environment) {
       String su = com.deepseekharness.app.RootShell.executablePath();
       if (su == null) throw new IllegalStateException("CHROOT_ROOT_UNAVAILABLE");
+      // 运行根里的 Web 停止记录（pid / identity / 停止哨兵）由 proot 与 proroot 的停止屏障按宿主
+      // uid 校验。chroot 以真实 root 执行，guest 会把它们写成 uid 0；若不处理，切回 proot 后每次
+      // 启动都会以 WEB_STOP_RECORD_FOREIGN_UID 失败。这里由脚本在 exec 前把这些文件的属主交还
+      // 本应用 uid，并预先以本应用身份建好缺失的文件（guest 用 truncate 写入，属主不变）。
+      String recordScript = chownRecordsScript(rootfsDir);
       List<Bind> mounts =
           new ArrayList<>(mounts(com.deepseekharness.app.StorageAccess.granted(ctx)));
       if (dataDomain != null) mounts.addAll(UserDataBindings.pairs(rootfsDir, dataDomain));
@@ -482,8 +487,45 @@ public interface ContainerRuntime {
               flat,
               true,
               environment,
-              guestArgv);
+              guestArgv,
+              recordScript);
       return List.of(su, "-c", script);
+    }
+
+    /**
+     * 停止记录的属主修复片段：guest 以真实 root 写 pid/identity/哨兵，宿主侧停止屏障按本应用 uid
+     * 校验，所以 chroot 必须在 exec 前把属主交还本应用（uid/gid 都可能变）。
+     *
+     * <p>先以本应用身份把缺失文件建出来（{@code touch}），guest 之后的 {@code echo $$ > file}
+     * 只会 truncate，属主保持本应用；已存在的 root 属主文件则直接 {@code chown} 修正，
+     * 这样「先跑过 chroot、再切回 proot」不会卡在 {@code WEB_STOP_RECORD_FOREIGN_UID}。
+     */
+    private String chownRecordsScript(File rootfsDir) {
+      java.util.List<String> lines = new java.util.ArrayList<>();
+      File home = new File(rootfsDir, "root");
+      for (String name : new String[] {".dsha-web.pid", ".dsha-web.identity", ".dsha-stopped"}) {
+        File file = new File(home, name);
+        try {
+          if (!file.exists() && home.isDirectory()) {
+            //noinspection ResultOfMethodCallIgnored
+            file.createNewFile();
+          }
+        } catch (java.io.IOException ignored) {
+          // 建不出来就交给脚本里的 chown；两条路都不成立时停止屏障仍会 fail-closed。
+        }
+        if (file.exists())
+          lines.add(
+              "[ -e "
+                  + com.deepseekharness.app.util.ShellQuote.arg(file.getAbsolutePath())
+                  + " ] && chown "
+                  + android.os.Process.myUid()
+                  + ":"
+                  + android.os.Process.myUid()
+                  + " "
+                  + com.deepseekharness.app.util.ShellQuote.arg(file.getAbsolutePath())
+                  + " 2>/dev/null");
+      }
+      return String.join("\n", lines);
     }
 
     /**

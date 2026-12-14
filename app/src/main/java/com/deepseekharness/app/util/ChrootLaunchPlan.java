@@ -68,7 +68,8 @@ public final class ChrootLaunchPlan {
         mounts,
         procMount,
         environment,
-        guestArgv);
+        guestArgv,
+        "");
   }
 
   /** 同上，允许注入助手路径（单元测试与非常规 ROM）。 */
@@ -81,6 +82,37 @@ public final class ChrootLaunchPlan {
       boolean procMount,
       Map<String, String> environment,
       List<String> guestArgv) {
+    return script(
+        chrootBinary,
+        unshareBinary,
+        mkdirBinary,
+        rootfs,
+        mounts,
+        procMount,
+        environment,
+        guestArgv,
+        "");
+  }
+
+  /**
+   * 同上，另带一段在 {@code chroot} 前执行的「属主修复」脚本片段。
+   *
+   * <p>为什么需要它：guest 以真实 root 运行，会把 {@code /root/.dsha-web.pid}、
+   * {@code .dsha-web.identity}、{@code .dsha-stopped} 写成 root 属主；宿主侧停止屏障按本应用 uid
+   * 校验这些记录，切回 proot/proroot 后就会以 {@code WEB_STOP_RECORD_FOREIGN_UID} 拒绝启动。
+   * 片段由 {@code ContainerRuntime.Chroot} 生成（它知道宿主路径与本应用 uid），这里只负责把它
+   * 放在 {@code exec chroot} 之前、挂载之后执行。
+   */
+  public static String script(
+      String chrootBinary,
+      String unshareBinary,
+      String mkdirBinary,
+      String rootfs,
+      List<String> mounts,
+      boolean procMount,
+      Map<String, String> environment,
+      List<String> guestArgv,
+      String beforeChroot) {
     String root = absolutePath(rootfs, "CHROOT_ROOTFS");
     String chroot = absolutePath(chrootBinary, "CHROOT_BINARY");
     String unshare = absolutePath(unshareBinary, "CHROOT_UNSHARE");
@@ -132,6 +164,7 @@ public final class ChrootLaunchPlan {
           .append(escapeGuest(mount.guest()))
           .append("\"\n");
     }
+    if (beforeChroot != null && !beforeChroot.isEmpty()) body.append(beforeChroot).append('\n');
     for (Map.Entry<String, String> entry : sanitize(environment).entrySet())
       body.append("export ")
           .append(entry.getKey())
